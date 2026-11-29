@@ -9,6 +9,11 @@ use state::AppState;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Logging
+    tracing_subscriber::fmt()
+    .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+    .init();
+
     // Read config from env at startup
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let database_url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL not set")?;

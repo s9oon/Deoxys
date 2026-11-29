@@ -35,11 +35,11 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr) {
 async fn ping_socket(socket: &mut WebSocket, who: SocketAddr) -> Result<(), axum::Error> {
     match socket.send(Message::Ping(Bytes::from_static(&[1, 2, 3]))).await {
         Ok(()) => {
-            println!("Pinged {who}...");
+            tracing::debug!(%who, "pinged");
             Ok(())
         }
         Err(e) => {
-            println!("Could not send ping {who}!");
+            tracing::warn!(%who, error = %e, "could not send ping");
             Err(e)
         }
     }
