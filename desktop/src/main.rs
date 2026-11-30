@@ -1,18 +1,52 @@
-use gpui::*;
+mod chat;
 
-struct Counter {
-    count: u32,
-}
+use chat::Composer;
+use gpui::*;
 
 fn main() {
     Application::new().run(|cx: &mut App| {
         cx.open_window(WindowOptions::default(), |_window, cx| {
-            cx.new(|_cx| Counter { count: 0 })
+            cx.new(Root::new)
         })
         .unwrap();
 
         cx.activate(true);
     });
+}
+
+/// The window's root view. Only does layout; owns the top-level views.
+struct Root {
+    counter: Entity<Counter>,
+    composer: Entity<Composer>,
+}
+
+impl Root {
+    fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            counter: cx.new(|_cx| Counter { count: 0 }),
+            composer: cx.new(Composer::new),
+        }
+    }
+}
+
+impl Render for Root {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .justify_center()
+            .items_center()
+            .bg(rgb(0xffffff))
+            .text_color(rgb(0x000000))
+            .child(self.counter.clone())
+            .child(self.composer.clone())
+    }
+}
+
+struct Counter {
+    count: u32,
 }
 
 impl Counter {
@@ -45,14 +79,10 @@ impl Render for Counter {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .key_context("Counter")
-            .size_full()
             .flex()
             .flex_col()
             .gap_3()
-            .justify_center()
             .items_center()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(0x000000))
             .child(self.render_count())
             .child(self.render_button(cx))
     }
