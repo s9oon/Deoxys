@@ -1,40 +1,33 @@
-use gpui::{
-    div, prelude::*, px, rgb, size, App, Application, Bounds, Context, SharedString, Window,
-    WindowBounds, WindowOptions,
-};
+use gpui::*;
+
+actions!(counter, [Increment]);
  
-struct HelloWorld {
-    text: SharedString,
+struct Counter {
+    count: i32,
 }
  
-impl Render for HelloWorld {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+impl Counter {
+    fn increment(&mut self, _: &Increment, _: &mut Window, cx: &mut Context<Self>) {
+        self.count += 1;
+        cx.notify();
+    }
+}
+ 
+impl Render for Counter {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
             .gap_3()
-            .bg(rgb(0x505050))
-            .size_full()
             .justify_center()
             .items_center()
-            .shadow_lg()
-            .border_1()
-            .border_color(rgb(0x0000ff))
-            .text_xl()
-            .text_color(rgb(0xffffff))
-            .child(format!("Hello, {}!", &self.text))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(div().size_8().bg(gpui::red()))
-                    .child(div().size_8().bg(gpui::green()))
-                    .child(div().size_8().bg(gpui::blue()))
-                    .child(div().size_8().bg(gpui::yellow()))
-                    .child(div().size_8().bg(gpui::black()))
-                    .child(div().size_8().bg(gpui::white())),
-            )
+            .key_context("Counter")
+            .on_action(cx.listener(Self::increment))
     }
+}
+ 
+fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("up", Increment, Some("Counter"))]);
 }
  
 fn main() {
@@ -46,11 +39,12 @@ fn main() {
                 ..Default::default()
             },
             |_, cx| {
-                cx.new(|_| HelloWorld {
-                    text: "World".into(),
+                cx.new(|_| Counter {
+                    count: 0,
                 })
             },
         )
         .unwrap();
+        cx.activate(true);
     });
 }
