@@ -16,18 +16,19 @@ impl Counter {
 impl Render for Counter {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
+            .id("counter")
             .flex()
             .flex_col()
             .gap_3()
             .justify_center()
             .items_center()
+            .child(format!("{}", &self.count))
             .key_context("Counter")
-            .on_action(cx.listener(Self::increment))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.count += 1;
+                cx.notify();
+            }))
     }
-}
- 
-fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("up", Increment, Some("Counter"))]);
 }
  
 fn main() {
