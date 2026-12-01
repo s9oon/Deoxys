@@ -9,6 +9,8 @@ pub struct AppState {
 impl AppState {
     /// Connects to Postgres and builds the state. Fails if the database is unreachable.
     pub async fn connect(database_url: &str) -> Result<Self, sqlx::Error> {
-        Ok(Self { database: PgPool::connect(database_url).await? })
+        let database = PgPool::connect(database_url).await?;
+        tracing::info!("connected to postgres");
+        Ok(Self { database })
     }
 }

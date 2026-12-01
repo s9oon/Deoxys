@@ -14,6 +14,9 @@ pub fn router(state: Arc<AppState>) -> Router {
 async fn health(State(state): State<Arc<AppState>>) -> StatusCode {
     match sqlx::query("SELECT 1").execute(&state.database).await {
         Ok(_) => StatusCode::OK,
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+        Err(e) => {
+            tracing::error!(error = %e, "health check: database unreachable");
+            StatusCode::SERVICE_UNAVAILABLE
+        }
     }
 }

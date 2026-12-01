@@ -10,16 +10,19 @@ use state::AppState;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Logging
-    tracing_subscriber::fmt()
-    .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-    .init();
+    tracing_subscriber::fmt().with_env_filter(
+        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+    ).init();
 
     // Read config from env at startup
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let database_url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL not set")?;
 
     // Connect to the database and build the shared app state
-    let state = Arc::new(AppState::connect(&database_url).await?);
+    let state = AppState::connect(&database_url).await.inspect_err(|e| {
+        tracing::error!(error = %e, "failed to connect to postgres");
+    })?;
+    let state = Arc::new(state);
 
     // Declare routes/endpoints
     let app = routes::router(state);
