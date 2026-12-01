@@ -1,29 +1,19 @@
 //imports
+mod routes;
 mod hub;
 mod state;
 mod websocket;
 
 use std::{net::SocketAddr, sync::Arc};
-use axum::{http::StatusCode, routing::{get, any}, Json, Router, extract::State};
-use shared::Hello;
 use state::AppState;
-
-// GET / : test endpoint, the desktop app calls it to check connection to backend
-// and that both sides can use the shared types
-async fn hello() -> Json<Hello> {
-    Json(Hello { message: "Hello, World!".to_string() })
-}
-
-// GET /health : returns 200 if the database answers, 503 if it doesn't
-async fn health(State(state): State<Arc<AppState>>) -> StatusCode {
-    match sqlx::query("SELECT 1").execute(&state.database).await {
-        Ok(_) => StatusCode::OK,
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
-    }
-}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Logging
+    tracing_subscriber::fmt()
+    .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+    .init();
+
     // Read config from env at startup
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let database_url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL not set")?;
@@ -32,11 +22,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(AppState::connect(&database_url).await?);
 
     // Declare routes/endpoints
-    let app = Router::new()
-        .route("/", get(hello))
-        .route("/health", get(health))
-        .route("/ws", any(websocket::handler))
-        .with_state(state);
+    let app = routes::router(state);
 
     // Listen on all interfaces so it's reachable inside a container
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await?;

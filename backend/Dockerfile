@@ -2,7 +2,7 @@
 #   docker build -f backend/Dockerfile .
 
 # ---- base: Rust toolchain + cargo-chef ----
-# Same Debian release (trixie) here and in runtime → no glibc mismatch.
+# Same Debian release (trixie) here and in runtime -> no glibc mismatch.
 # Swap `1` for your exact version (e.g. 1.xx) once rust-toolchain.toml exists.
 FROM rust:1-trixie AS chef
 RUN cargo install cargo-chef --locked --version ^0.1

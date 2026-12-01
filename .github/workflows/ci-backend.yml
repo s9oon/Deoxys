@@ -29,6 +29,6 @@ jobs:
       # Caches target/ and ~/.cargo between runs so builds are faster.
       - uses: Swatinem/rust-cache@v2
 
-      # -p backend: only the backend (and shared), not the Tauri app.
+      # -p backend: only the backend (and shared), not the desktop app.
       - run: cargo build --locked -p backend
       - run: cargo test --locked -p backend -p shared

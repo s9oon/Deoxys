@@ -3,9 +3,8 @@
 A chat room app with AI inference. Work in progress.
 
 - **Backend:** Rust (axum)
-- **Desktop:** Tauri + SolidJS
-
-See [docs/](docs/README.md) for how the repo fits together.
+- **Desktop:** Rust (GPUI, via [GPUI Kit](https://gpui-kit.com))
+- **Shared:** Rust types used by both, in `shared/`
 
 ## License
 
