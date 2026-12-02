@@ -9,3 +9,12 @@ gpui-kit = "0.12.0"
 
 # PKCE + Google sign-in URL (no HTTP: desktop never calls Google through it)
 oauth2 = { workspace = true }
+
+shared = { workspace = true }
+
+# Blocking HTTP client: POST /auth/google from a background thread
+ureq = { version = "3.5.2", features = ["json"] }
+
+[build-dependencies]
+# Loads the root .env in build.rs
+dotenvy = "0.15.7"
