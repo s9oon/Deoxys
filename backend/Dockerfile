@@ -27,6 +27,10 @@ RUN cargo build --release --locked --package backend
 
 # ---- runtime: just the binary ----
 FROM debian:trixie-slim AS runtime
+# CA certificates so HTTPS calls (Google OAuth) can verify the server
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin app
 COPY --from=builder /app/target/release/backend /usr/local/bin/backend
 USER app
