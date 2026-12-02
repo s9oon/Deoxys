@@ -5,11 +5,20 @@ license.workspace = true
 edition = "2024"
 
 [dependencies]
+# HTTP server, routing and WebSocket upgrades
 axum = { version = "0.8.9", features = ["ws"] }
+
+# Async runtime: runs the server and spawns a task per connection
 tokio = { version = "1.54.1", features = ["full"] }
-shared = { workspace = true }
-serde_json = "1"
+
+# Postgres pool, compile-checked queries and startup migrations
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "postgres", "migrate", "macros"] }
+
+# StreamExt/SinkExt: split a WebSocket into send and receive halves
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# Trades the login code with Google (async HTTP over rustls)
+oauth2 = { workspace = true, features = ["reqwest", "rustls-tls"] }
+
+tracing            = { workspace = true }
+tracing-subscriber = { workspace = true }

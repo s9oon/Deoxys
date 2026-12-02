@@ -4,4 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# Lots of well made components for GPUI
 gpui-kit = "0.12.0"
+
+# PKCE + Google sign-in URL (no HTTP: desktop never calls Google through it)
+oauth2 = { workspace = true }
