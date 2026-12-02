@@ -11,6 +11,10 @@ impl AppState {
     pub async fn connect(database_url: &str) -> Result<Self, sqlx::Error> {
         let database = PgPool::connect(database_url).await?;
         tracing::info!("connected to postgres");
+
+        sqlx::migrate!().run(&database).await?;
+        tracing::info!("migrations applied");
+
         Ok(Self { database })
     }
 }
