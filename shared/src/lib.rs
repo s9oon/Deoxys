@@ -18,7 +18,7 @@ pub enum ServerMsg {
 /// Desktop -> backend, POST /auth/google
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type")]
-pub struct LoginReqeust {
+pub struct LoginRequest {
     pub pkce_verifier: String,
     pub auth_code: String,
     pub redirect_uri: String,
