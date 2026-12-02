@@ -1,8 +1,13 @@
+use crate::{state::AppState, websocket};
+use axum::{
+    Router,
+    extract::State,
+    http::StatusCode,
+    routing::{any, get},
+};
 use std::sync::Arc;
-use axum::{extract::State, http::StatusCode, routing::{any, get}, Router};
-use crate::{state::AppState, websocket}; 
 
-// Builds HTTP/Websocket endpoints
+/// Builds HTTP/Websocket endpoints
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
@@ -10,7 +15,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-// GET /health : returns 200 if the database answers, 503 if it doesn't
+/// GET /health : returns 200 if the database answers, 503 if it doesn't
 async fn health(State(state): State<Arc<AppState>>) -> StatusCode {
     match sqlx::query("SELECT 1").execute(&state.database).await {
         Ok(_) => StatusCode::OK,
