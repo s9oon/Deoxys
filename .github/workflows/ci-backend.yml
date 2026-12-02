@@ -1,7 +1,6 @@
 name: CI (backend)
 
-# Runs on every push and pull request that touches the backend
-# or anything it depends on in the workspace.
+# Builds and tests the backend on every push and PR that touches it
 on:
   push:
     paths:
@@ -23,12 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: dtolnay/rust-toolchain@stable
-
-      # Caches target/ and ~/.cargo between runs so builds are faster.
+      # Caches target/ and ~/.cargo between runs
       - uses: Swatinem/rust-cache@v2
 
-      # -p backend: only the backend (and shared), not the desktop app.
+      # -p: only backend and shared, never the desktop app (GPUI)
       - run: cargo build --locked -p backend
       - run: cargo test --locked -p backend -p shared

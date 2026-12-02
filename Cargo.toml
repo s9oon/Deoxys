@@ -1,13 +1,20 @@
 [workspace]
 resolver = "3"
-members = ["backend", "shared"]
-# The GPUI app is its own Cargo project (own Cargo.lock / target / profile).
-# It still uses shared/ through a path dependency.
-exclude = ["desktop"]
+members = ["backend", "shared", "desktop"]
 
 [workspace.dependencies]
-shared = { path = "shared" }
-serde = { version = "1", features = ["derive"] }
+shared = { path =  "shared" }
+
+# Serialization/Deserialization of Json
+serde = { version = "1.0.229", features = ["derive"] }
+
+# Logging macros (info!, warn!, debug!)
+tracing            = "0.1.44"
+# Prints those logs; filter with RUST_LOG
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# OAuth login: PKCE, sign-in URL, code exchange
+oauth2 = { version = "5.0.0", default-features = false }
 
 [workspace.package]
 version = "0.3.0"

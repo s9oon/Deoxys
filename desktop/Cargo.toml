@@ -4,10 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-base64 = "0.23.1"
-getrandom = "0.4.3"
+# Lots of well made components for GPUI
 gpui-kit = "0.12.0"
-serde = { version = "1.0.229", features = ["derive"] }
-sha2 = "0.11.3"
-ureq = { version = "3.5.2", features = ["json"] }
-url = "2.5.9"
+
+# PKCE + Google sign-in URL (no HTTP: desktop never calls Google through it)
+oauth2 = { workspace = true }
