@@ -1,1 +1,1 @@
-GPUI Desktop client app
+To be a GPUI client desktop app

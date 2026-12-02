@@ -1,7 +1,6 @@
 name: CD (backend)
 
-# Builds the backend Docker image and pushes it to GHCR
-# whenever backend changes land on main.
+# Builds the backend image and pushes it to GHCR when backend changes land on main
 on:
   push:
     branches: [main]
@@ -10,12 +9,13 @@ on:
       - "shared/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - ".dockerignore"
       - ".github/workflows/cd-backend.yml"
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # GITHUB_TOKEN needs write access to packages to push to ghcr.io.
+    # Needed to push to ghcr.io with GITHUB_TOKEN
     permissions:
       contents: read
       packages: write
@@ -28,8 +28,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Context is the repo root (the Cargo workspace); the Dockerfile lives in backend/.
-      # Image names on GHCR must be lowercase.
+      # Build from the repo root (the workspace); Dockerfile lives in backend/
       - uses: docker/build-push-action@v6
         with:
           context: .
