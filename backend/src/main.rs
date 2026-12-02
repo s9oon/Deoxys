@@ -1,11 +1,12 @@
 //imports
+mod auth;
 mod routes;
 mod hub;
 mod state;
 mod websocket;
 
 use std::{net::SocketAddr, sync::Arc};
-use state::AppState;
+use state::{AppState, GoogleConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -17,9 +18,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Read config from env at startup
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let database_url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL not set")?;
+    let google = GoogleConfig {
+        client_id: std::env::var("GOOGLE_CLIENT_ID").map_err(|_| "GOOGLE_CLIENT_ID not set")?,
+        client_secret: std::env::var("GOOGLE_CLIENT_SECRET").map_err(|_| "GOOGLE_CLIENT_SECRET not set")?,
+    };
 
     // Connect to the database and build the shared app state
-    let state = AppState::connect(&database_url).await.inspect_err(|e| {
+    let state = AppState::connect(&database_url, google).await.inspect_err(|e| {
         tracing::error!(error = %e, "failed to connect to postgres");
     })?;
     let state = Arc::new(state);

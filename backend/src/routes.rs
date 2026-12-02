@@ -1,9 +1,9 @@
-use crate::{state::AppState, websocket};
+use crate::{auth, state::AppState, websocket};
 use axum::{
     Router,
     extract::State,
     http::StatusCode,
-    routing::{any, get},
+    routing::{any, get, post},
 };
 use std::sync::Arc;
 
@@ -12,6 +12,7 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/ws", any(websocket::ws_handler))
+        .route("/auth/google", post(auth::google_login))
         .with_state(state)
 }
 
