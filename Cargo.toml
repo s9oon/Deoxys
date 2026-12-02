@@ -6,7 +6,7 @@ members = ["backend", "shared", "desktop"]
 shared = { path =  "shared" }
 
 # Serialization/Deserialization of Json
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive"] }
 
 # Logging macros (info!, warn!, debug!)
 tracing            = "0.1.44"
