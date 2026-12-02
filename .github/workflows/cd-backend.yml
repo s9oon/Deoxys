@@ -1,0 +1,39 @@
+name: CD (backend)
+
+# Builds the backend image and pushes it to GHCR when backend changes land on main
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "shared/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".dockerignore"
+      - ".github/workflows/cd-backend.yml"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # Needed to push to ghcr.io with GITHUB_TOKEN
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build from the repo root (the workspace); Dockerfile lives in backend/
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/s9oon/deoxys-backend:latest
+            ghcr.io/s9oon/deoxys-backend:${{ github.sha }}
