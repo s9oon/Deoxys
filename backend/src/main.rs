@@ -1,4 +1,5 @@
 //imports
+mod auth;
 mod hub;
 mod routes;
 mod state;
@@ -28,16 +29,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("GOOGLE_CLIENT_SECRET").map_err(|_| "GOOGLE_CLIENT_SECRET not set")?;
 
     // Connect to the database and build the shared app state
-    let database = AppState::connect(&database_url).await.inspect_err(|e| {
+    let database = state::connect_database(&database_url).await.inspect_err(|e| {
         tracing::error!(error = %e, "failed to connect to postgres");
     })?;
 
     let state = AppState {
-        database: database,
+        database,
         google: GoogleOAuth {
             client_id: google_client_id,
             client_secret: google_client_secret,
         },
+        http: reqwest::Client::new(),
     };
 
     let state = Arc::new(state);
