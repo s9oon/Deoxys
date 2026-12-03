@@ -20,11 +20,15 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 # Trades the login code with Google (async HTTP over rustls)
 oauth2 = { workspace = true, features = ["reqwest", "rustls-tls"] }
 
-# HTTP client oauth2 sends the code exchange through (must stay on oauth2's 0.12)
-reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls"] }
+# HTTP client oauth2 sends the code exchange through (must stay on oauth2's 0.12) + Google userinfo JSON
+reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+
+# Hashes session tokens before they're stored
+sha2 = "0.11.3"
 
 # LoginRequest/LoginResponse, shared with desktop
 shared = { workspace = true }
+serde  = { workspace = true }
 
 tracing            = { workspace = true }
 tracing-subscriber = { workspace = true }

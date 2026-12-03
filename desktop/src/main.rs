@@ -1,3 +1,5 @@
+mod api;
+mod auth;
 mod login;
 
 use gpui_kit::*;
