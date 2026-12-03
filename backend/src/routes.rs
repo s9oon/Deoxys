@@ -4,7 +4,7 @@ use axum::{
     extract::State,
     http::StatusCode,
     middleware,
-    routing::{any, get},
+    routing::{any, get, post},
 };
 use std::sync::Arc;
 
@@ -14,11 +14,11 @@ pub fn router(state: Arc<AppState>) -> Router {
     let public = Router::new()
         .route("/health", get(health))
         .route("/ws", any(websocket::ws_handler))
-        .nest("/auth", auth::router());
+        .route("/auth/google", post(auth::google_login));
 
     // Everything here needs "Authorization: Bearer <token>"; handlers get it as AuthUser
     let protected = Router::new()
-        .nest("/me", users::router())
+        .route("/me", get(users::me))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::middleware::require_auth,

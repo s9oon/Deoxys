@@ -5,18 +5,13 @@ mod user;
 
 use std::sync::Arc;
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{Json, extract::State, http::StatusCode};
 
 use crate::state::AppState;
 use shared::{LoginRequest, LoginResponse};
 
-/// Routes under /auth (public: this is how you get a token in the first place)
-pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/google", post(google_login))
-}
-
 /// POST /auth/google: trades the desktop's code with Google, then returns a session token
-async fn google_login(
+pub async fn google_login(
     State(state): State<Arc<AppState>>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, StatusCode> {
