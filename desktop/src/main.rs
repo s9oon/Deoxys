@@ -1,18 +1,18 @@
 mod api;
 mod auth;
-mod login;
+mod sign_in;
 
 use gpui_kit::*;
 
-use login::Login;
+use sign_in::SignIn;
 
 struct Root {
-    login: Entity<Login>,
+    sign_in: Entity<SignIn>,
 }
 
 impl Render for Root {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(self.login.clone())
+        div().child(self.sign_in.clone())
     }
 }
 
@@ -22,7 +22,7 @@ fn main() {
 
         open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| Root {
-                login: cx.new(|_| Login::new()),
+                sign_in: cx.new(|_| SignIn::new()),
             })
         })
         .expect("Failed to open window");

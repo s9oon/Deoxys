@@ -10,11 +10,11 @@ use crate::api;
 use crate::auth::{google, redirect};
 use shared::{LoginRequest, LoginResponse};
 
-pub struct Login {
+pub struct SignIn {
     session: Option<LoginResponse>,
 }
 
-impl Login {
+impl SignIn {
     pub fn new() -> Self {
         Self { session: None }
     }
@@ -55,7 +55,7 @@ impl Login {
     }
 }
 
-impl Render for Login {
+impl Render for SignIn {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match &self.session {
             None => div().child(
