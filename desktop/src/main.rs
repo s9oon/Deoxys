@@ -6,7 +6,7 @@ mod sign_in;
 use gpui_kit::*;
 
 use home::Home;
-use sign_in::SignIn;
+use sign_in::{SignIn, SignedIn};
 
 enum Page {
     SignIn(Entity<SignIn>),
@@ -31,8 +31,19 @@ fn main() {
         init(cx);
 
         open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Root {
-                page: Page::SignIn(cx.new(|_| SignIn::new())),
+            cx.new(|cx| {
+                let sign_in = cx.new(|_| SignIn::new());
+
+                cx.subscribe(&sign_in, |root: &mut Root, _, event: &SignedIn, cx| {
+                    let session = event.0.clone();
+                    root.page = Page::Home(cx.new(|_| Home::new(session)));
+                    cx.notify();
+                })
+                .detach();
+
+                Root {
+                    page: Page::SignIn(sign_in),
+                }
             })
         })
         .expect("Failed to open window");
