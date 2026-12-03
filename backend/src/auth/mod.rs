@@ -35,11 +35,11 @@ async fn google_login(
         StatusCode::UNAUTHORIZED
     })?;
 
-    let user_id = user::upsert(&state, &google_user).await.map_err(database_error)?;
-    let token = session::create(&state, user_id).await.map_err(database_error)?;
+    let user = user::upsert(&state, &google_user).await.map_err(database_error)?;
+    let token = session::create(&state, user.id).await.map_err(database_error)?;
 
-    tracing::info!(user_id, "signed in");
-    Ok(Json(LoginResponse { token, user_id }))
+    tracing::info!(user_id = user.id, "signed in");
+    Ok(Json(LoginResponse { token, user }))
 }
 
 fn database_error(e: sqlx::Error) -> StatusCode {

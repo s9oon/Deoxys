@@ -15,6 +15,8 @@ impl Home {
 
 impl Render for Home {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(Label::new(format!("Logged in as {}", self.session.user_id)))
+        let user = &self.session.user;
+        let display = user.name.as_deref().unwrap_or(&user.email);
+        div().child(Label::new(format!("Signed in as {display}")))
     }
 }
