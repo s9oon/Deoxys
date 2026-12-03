@@ -1,22 +1,22 @@
 use std::net::TcpListener;
 
-use gpui_kit::component::{
-    button::{Button, ButtonVariants},
-    label::Label,
-};
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::*;
 
 use crate::api;
 use crate::auth::{google, redirect};
 use shared::{LoginRequest, LoginResponse};
 
-pub struct Login {
-    session: Option<LoginResponse>,
-}
+/// Emitted once the backend accepts the sign-in; Root switches to Home on it
+pub struct SignedIn(pub LoginResponse);
 
-impl Login {
+pub struct SignIn;
+
+impl EventEmitter<SignedIn> for SignIn {}
+
+impl SignIn {
     pub fn new() -> Self {
-        Self { session: None }
+        Self
     }
 
     fn sign_in(&mut self, cx: &mut Context<Self>) {
@@ -43,10 +43,7 @@ impl Login {
 
             match result {
                 Ok(resp) => {
-                    let _ = this.update(cx, |this, cx| {
-                        this.session = Some(resp);
-                        cx.notify();
-                    });
+                    let _ = this.update(cx, |_, cx| cx.emit(SignedIn(resp)));
                 }
                 Err(e) => eprintln!("sign-in failed: {e}"),
             }
@@ -55,16 +52,13 @@ impl Login {
     }
 }
 
-impl Render for Login {
+impl Render for SignIn {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        match &self.session {
-            None => div().child(
-                Button::new("sign-in")
-                    .primary()
-                    .label("Sign in with Google")
-                    .on_click(cx.listener(|this, _, _, cx| this.sign_in(cx))),
-            ),
-            Some(resp) => div().child(Label::new(format!("Logged in as {}", resp.user_id))),
-        }
+        div().child(
+            Button::new("sign-in")
+                .primary()
+                .label("Sign in with Google")
+                .on_click(cx.listener(|this, _, _, cx| this.sign_in(cx))),
+        )
     }
 }
