@@ -24,5 +24,15 @@ spec:
                 secretKeyRef:
                   name: deoxys-db
                   key: DATABASE_URL
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: deoxys-db
+                  key: GOOGLE_CLIENT_ID
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: deoxys-db
+                  key: GOOGLE_CLIENT_SECRET
           ports:
             - containerPort: 3000
