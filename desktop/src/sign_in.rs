@@ -5,10 +5,11 @@ use gpui_kit::*;
 
 use crate::api;
 use crate::auth::{google, redirect};
-use shared::{LoginRequest, LoginResponse};
+use crate::session_store;
+use shared::LoginRequest;
 
-/// Emitted once the backend accepts the sign-in; Root switches to Home on it
-pub struct SignedIn(pub LoginResponse);
+/// Emitted once the backend accepts the sign-in, carrying the session token; Root switches to Home on it
+pub struct SignedIn(pub String);
 
 pub struct SignIn;
 
@@ -43,7 +44,8 @@ impl SignIn {
 
             match result {
                 Ok(resp) => {
-                    let _ = this.update(cx, |_, cx| cx.emit(SignedIn(resp)));
+                    session_store::save(&resp.token);
+                    let _ = this.update(cx, |_, cx| cx.emit(SignedIn(resp.token)));
                 }
                 Err(e) => eprintln!("sign-in failed: {e}"),
             }

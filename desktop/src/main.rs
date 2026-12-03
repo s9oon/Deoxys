@@ -1,11 +1,12 @@
 mod api;
 mod auth;
 mod home;
+mod session_store;
 mod sign_in;
 
 use gpui_kit::*;
 
-use home::Home;
+use home::{Home, SignedOut};
 use sign_in::{SignIn, SignedIn};
 
 enum Page {
@@ -26,24 +27,43 @@ impl Render for Root {
     }
 }
 
+/// Builds Home and switches to SignIn if it reports the token is no good
+fn home_page(token: String, cx: &mut Context<Root>) -> Page {
+    let home = cx.new(|cx| Home::new(token, cx));
+
+    cx.subscribe(&home, |root: &mut Root, _, _: &SignedOut, cx| {
+        root.page = sign_in_page(cx);
+        cx.notify();
+    })
+    .detach();
+
+    Page::Home(home)
+}
+
+/// Builds SignIn and switches to Home once sign-in succeeds
+fn sign_in_page(cx: &mut Context<Root>) -> Page {
+    let sign_in = cx.new(|_| SignIn::new());
+
+    cx.subscribe(&sign_in, |root: &mut Root, _, event: &SignedIn, cx| {
+        root.page = home_page(event.0.clone(), cx);
+        cx.notify();
+    })
+    .detach();
+
+    Page::SignIn(sign_in)
+}
+
 fn main() {
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
 
         open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let sign_in = cx.new(|_| SignIn::new());
-
-                cx.subscribe(&sign_in, |root: &mut Root, _, event: &SignedIn, cx| {
-                    let session = event.0.clone();
-                    root.page = Page::Home(cx.new(|_| Home::new(session)));
-                    cx.notify();
-                })
-                .detach();
-
-                Root {
-                    page: Page::SignIn(sign_in),
-                }
+                let page = match session_store::load() {
+                    Some(token) => home_page(token, cx),
+                    None => sign_in_page(cx),
+                };
+                Root { page }
             })
         })
         .expect("Failed to open window");
