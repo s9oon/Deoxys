@@ -4,6 +4,7 @@ mod extractors;
 mod routes;
 mod hub;
 mod state;
+mod users;
 mod websocket;
 
 use std::{net::SocketAddr, sync::Arc};
