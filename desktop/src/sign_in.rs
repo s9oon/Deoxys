@@ -1,6 +1,5 @@
 use std::net::TcpListener;
 
-use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::*;
 
 use crate::api;
@@ -56,11 +55,26 @@ impl SignIn {
 
 impl Render for SignIn {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().child(
-            Button::new("sign-in")
-                .primary()
-                .label("Sign in with Google")
-                .on_click(cx.listener(|this, _, _, cx| this.sign_in(cx))),
-        )
+        let button = div()
+            .id("sign-in")
+            .px_8()
+            .py_3()
+            .bg(rgb(0x8a0f0f))
+            .border_1()
+            .border_color(rgb(0xb32020))
+            .text_color(rgb(0xffffff))
+            .cursor_pointer()
+            .hover(|style| style.bg(rgb(0xa51818)))
+            .active(|style| style.bg(rgb(0x6e0b0b)))
+            .child("Sign in with Google")
+            .on_click(cx.listener(|this, _, _, cx| this.sign_in(cx)));
+
+        // Fill the window and put the button in the middle
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(button)
     }
 }

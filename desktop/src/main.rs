@@ -20,9 +20,12 @@ struct Root {
 
 impl Render for Root {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Dark blood red behind every page
+        let root = div().size_full().bg(rgb(0x2a0505)).text_color(rgb(0xf2e6e6));
+
         match &self.page {
-            Page::SignIn(view) => div().child(view.clone()),
-            Page::Home(view) => div().child(view.clone()),
+            Page::SignIn(view) => root.child(view.clone()),
+            Page::Home(view) => root.child(view.clone()),
         }
     }
 }
@@ -57,7 +60,13 @@ fn main() {
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
 
-        open_window(WindowOptions::default(), cx, |_, cx| {
+        let bounds = Bounds::centered(None, size(px(960.), px(640.)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        };
+
+        open_window(options, cx, |_, cx| {
             cx.new(|cx| {
                 let page = match session_store::load() {
                     Some(token) => home_page(token, cx),
