@@ -28,5 +28,14 @@ pub struct LoginRequest {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct LoginResponse {
     pub token: String,
-    pub user_id: i64,
+    pub user: UserProfile,
+}
+
+/// Backend -> Desktop, reply to GET /me
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct UserProfile {
+    pub id: i64,
+    pub email: String,
+    pub name: Option<String>,
+    pub avatar_url: Option<String>,
 }

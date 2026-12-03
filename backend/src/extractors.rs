@@ -1,39 +1,23 @@
-use std::sync::Arc;
-
 use axum::{
     extract::FromRequestParts,
-    http::{StatusCode, header::AUTHORIZATION, request::Parts},
+    http::{StatusCode, request::Parts},
 };
 
-use crate::{auth::session, state::AppState};
-
+/// The signed-in user. Only exists on routes behind `auth::middleware::require_auth`,
+/// which checks the token and attaches this to the request.
+#[derive(Clone)]
 pub struct AuthUser {
     pub user_id: i64,
 }
 
-impl FromRequestParts<Arc<AppState>> for AuthUser {
+impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     type Rejection = StatusCode;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &Arc<AppState>,
-    ) -> Result<Self, Self::Rejection> {
-        // "Authorization: Bearer <token>" → "<token>"
-        let token = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .ok_or(StatusCode::UNAUTHORIZED)?;
-
-        let user_id = session::find_user(state, token)
-            .await
-            .map_err(|e| {
-                tracing::error!(error = %e, "database error during session lookup");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?
-            .ok_or(StatusCode::UNAUTHORIZED)?;
-
-        Ok(AuthUser { user_id })
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        parts.extensions.get::<AuthUser>().cloned().ok_or_else(|| {
+            // Only happens if a handler asks for AuthUser on a route without require_auth
+            tracing::error!("AuthUser used on a route that isn't behind require_auth");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
     }
 }

@@ -15,6 +15,9 @@ shared = { workspace = true }
 # Blocking HTTP client: POST /auth/google from a background thread
 ureq = { version = "3.5.2", features = ["json"] }
 
+# Per-user config folder (%APPDATA%\Deoxys) for the saved session token
+dirs = "7.0.0"
+
 [build-dependencies]
 # Loads the root .env in build.rs
 dotenvy = "0.15.7"

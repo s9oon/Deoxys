@@ -1,6 +1,8 @@
 use oauth2::basic::BasicClient;
 use oauth2::url::Url;
-use oauth2::{AuthUrl, ClientId, CsrfToken, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope};
+use oauth2::{
+    AuthUrl, ClientId, CsrfToken, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+};
 
 const CLIENT_ID: &str = env!("GOOGLE_CLIENT_ID");
 const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";

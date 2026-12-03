@@ -1,19 +1,30 @@
-use crate::{auth, state::AppState, websocket};
+use crate::{auth, state::AppState, users, websocket};
 use axum::{
     Router,
     extract::State,
     http::StatusCode,
+    middleware,
     routing::{any, get, post},
 };
 use std::sync::Arc;
 
 /// Builds HTTP/Websocket endpoints
 pub fn router(state: Arc<AppState>) -> Router {
-    Router::new()
+    // Anyone can call these
+    let public = Router::new()
         .route("/health", get(health))
         .route("/ws", any(websocket::ws_handler))
-        .route("/auth/google", post(auth::google_login))
-        .with_state(state)
+        .route("/auth/google", post(auth::google_login));
+
+    // Everything here needs "Authorization: Bearer <token>"; handlers get it as AuthUser
+    let protected = Router::new()
+        .route("/me", get(users::me))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::middleware::require_auth,
+        ));
+
+    public.merge(protected).with_state(state)
 }
 
 /// GET /health : returns 200 if the database answers, 503 if it doesn't

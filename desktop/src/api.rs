@@ -1,4 +1,4 @@
-use shared::{LoginRequest, LoginResponse};
+use shared::{LoginRequest, LoginResponse, UserProfile};
 
 const BACKEND_URL: &str = env!("BACKEND_URL");
 
@@ -9,4 +9,25 @@ pub fn send_login(req: &LoginRequest) -> Result<LoginResponse, String> {
         .body_mut()
         .read_json()
         .map_err(|e| e.to_string())
+}
+
+pub enum MeError {
+    /// 401/404: the token is no good (expired, revoked, or the user is gone)
+    SignedOut,
+    /// Anything else: server down, 5xx, bad JSON. The token may still be fine
+    Other(String),
+}
+
+/// GET /me with the session token
+pub fn fetch_me(token: &str) -> Result<UserProfile, MeError> {
+    ureq::get(format!("{BACKEND_URL}/me"))
+        .header("Authorization", format!("Bearer {token}"))
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(401 | 404) => MeError::SignedOut,
+            e => MeError::Other(e.to_string()),
+        })?
+        .body_mut()
+        .read_json()
+        .map_err(|e| MeError::Other(e.to_string()))
 }
