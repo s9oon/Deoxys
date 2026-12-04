@@ -1,0 +1,36 @@
+mod db;
+
+use std::sync::Arc;
+
+use axum::{Json, extract::Path, extract::State, http::StatusCode};
+
+use crate::{extractors::AuthUser, state::AppState};
+use shared::Message;
+
+/// GET /rooms/{room_id}/messages: the latest messages in a room, newest first
+pub async fn messages(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Path(room_id): Path<i64>,
+) -> Result<Json<Vec<Message>>, StatusCode> {
+    let member = db::is_member(&state, room_id, user.user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "database error checking room membership");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    // 404, not 403, so outsiders can't tell whether the room exists
+    if !member {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let messages = db::latest_messages(&state, room_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "database error loading messages");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    Ok(Json(messages))
+}

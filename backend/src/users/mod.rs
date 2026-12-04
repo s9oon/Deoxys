@@ -8,7 +8,10 @@ use crate::{extractors::AuthUser, state::AppState};
 use shared::UserProfile;
 
 /// GET /me: the signed-in user's profile
-pub async fn me(State(state): State<Arc<AppState>>, user: AuthUser) -> Result<Json<UserProfile>, StatusCode> {
+pub async fn me(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+) -> Result<Json<UserProfile>, StatusCode> {
     db::find_by_id(&state, user.user_id)
         .await
         .map_err(|e| {
