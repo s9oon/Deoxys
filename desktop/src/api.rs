@@ -1,4 +1,4 @@
-use shared::{LoginRequest, LoginResponse, UserProfile};
+use shared::{LoginRequest, LoginResponse, Message, UserProfile};
 
 const BACKEND_URL: &str = env!("BACKEND_URL");
 
@@ -25,6 +25,21 @@ pub fn fetch_me(token: &str) -> Result<UserProfile, MeError> {
         .call()
         .map_err(|e| match e {
             ureq::Error::StatusCode(401 | 404) => MeError::SignedOut,
+            e => MeError::Other(e.to_string()),
+        })?
+        .body_mut()
+        .read_json()
+        .map_err(|e| MeError::Other(e.to_string()))
+}
+
+/// GET /rooms/{room_id}/messages: up to 50 recent messages, newest first
+pub fn fetch_messages(token: &str, room_id: i64) -> Result<Vec<Message>, MeError> {
+    ureq::get(format!("{BACKEND_URL}/rooms/{room_id}/messages"))
+        .header("Authorization", format!("Bearer {token}"))
+        .call()
+        .map_err(|e| match e {
+            // Only 401 means a bad token here; 404 just means "not in that room"
+            ureq::Error::StatusCode(401) => MeError::SignedOut,
             e => MeError::Other(e.to_string()),
         })?
         .body_mut()

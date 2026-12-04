@@ -2,7 +2,6 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::*;
 
-
 use crate::api::{self, MeError};
 use crate::session_store;
 use crate::side_panel::SidePanel;
@@ -33,7 +32,9 @@ impl Home {
     /// Opens with "Loading…" and asks the backend who the token belongs to
     pub fn new(token: String, cx: &mut Context<Self>) -> Self {
         cx.spawn(async move |this, cx| {
-            let result = cx.background_spawn(async move { api::fetch_me(&token) }).await;
+            let result = cx
+                .background_spawn(async move { api::fetch_me(&token) })
+                .await;
 
             let _ = this.update(cx, |home, cx| {
                 match result {
