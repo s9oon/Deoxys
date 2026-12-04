@@ -1,0 +1,3 @@
+# sqlx checksums each migration's exact bytes, so CRLF on Windows vs LF in Docker
+# would look like an edited migration (VersionMismatch). Always LF.
+*.sql text eol=lf
