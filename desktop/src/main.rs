@@ -22,10 +22,10 @@ struct Root {
 
 impl Render for Root {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // Our own title bar replaces the white Windows one, so it can be red too
+        // Our own title bar replaces the white Windows one, so it can be any colour
         let title_bar = TitleBar::new()
-            .bg(rgb(0x1c0304))
-            .border_color(rgb(0x4a0c12))
+            .bg(rgb(0x000000))
+            .border_b_0()
             .child("Deoxys");
 
         let content = match &self.page {

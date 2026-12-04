@@ -28,8 +28,6 @@ impl Render for SidePanel {
             .pt_3()
             .pl_3()
             .bg(rgb(0x1c0304))
-            .border_r_1()
-            .border_color(rgb(0x4a0c12))
             .child(profile)
     }
 }

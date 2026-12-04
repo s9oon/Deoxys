@@ -80,9 +80,8 @@ impl Render for Home {
         // White text bar along the bottom of the red area only, never under the panel
         let text_bar = div().p_3().child(
             Input::new(&message_input)
+                .bordered(false)
                 .bg(rgb(0x1c0304))
-                .border_1()
-                .border_color(rgb(0x5c1218))
                 .text_color(rgb(0xecdcc8)),
         );
 
