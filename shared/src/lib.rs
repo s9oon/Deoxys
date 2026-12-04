@@ -39,3 +39,13 @@ pub struct UserProfile {
     pub name: Option<String>,
     pub avatar_url: Option<String>,
 }
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Message {
+    pub id: i64,
+    pub room_id: i64,
+    pub sender: String,       // "user" or "ai"
+    pub user_id: Option<i64>, // None for AI messages
+    pub body: String,
+    pub created_at: String,   // TIMESTAMPTZ sent as text (the query casts it)
+}

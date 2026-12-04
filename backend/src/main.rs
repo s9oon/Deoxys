@@ -3,6 +3,7 @@ mod auth;
 mod extractors;
 mod routes;
 mod hub;
+mod rooms;
 mod state;
 mod users;
 mod websocket;
