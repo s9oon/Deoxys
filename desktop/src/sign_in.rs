@@ -60,8 +60,6 @@ impl Render for SignIn {
             .px_8()
             .py_3()
             .bg(rgb(0x8b1520))
-            .border_1()
-            .border_color(rgb(0xb3202a))
             .text_color(rgb(0xecdcc8))
             .cursor_pointer()
             .hover(|style| style.bg(rgb(0xa61c28)))
