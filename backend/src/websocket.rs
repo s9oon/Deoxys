@@ -4,6 +4,8 @@ use axum::{
     response::IntoResponse,
 };
 
+use shared::ClientMsg;
+
 use std::net::SocketAddr;
 
 // Allows extracting the IP of the connecting user
