@@ -13,13 +13,13 @@ pub fn router(state: Arc<AppState>) -> Router {
     // Anyone can call these
     let public = Router::new()
         .route("/health", get(health))
-        .route("/ws", any(websocket::ws_handler))
         .route("/auth/google", post(auth::google_login));
 
     // Everything here needs "Authorization: Bearer <token>"; handlers get it as AuthUser
     let protected = Router::new()
         .route("/me", get(users::me))
         .route("/rooms/{room_id}/messages", get(rooms::messages))
+        .route("/ws", any(websocket::ws_handler))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::middleware::require_auth,
