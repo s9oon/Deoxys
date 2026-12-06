@@ -4,9 +4,13 @@ use axum::{
     response::IntoResponse,
 };
 
-use shared::ClientMsg;
+use axum::extract::State;
 
-use std::net::SocketAddr;
+use shared::{ClientMsg, ServerMsg};
+
+use std::{net::SocketAddr, sync::Arc};
+
+use crate::{extractors::AuthUser, messages, rooms, state::AppState};
 
 // Allows extracting the IP of the connecting user
 use axum::extract::connect_info::ConnectInfo;
@@ -19,15 +23,17 @@ use futures_util::{sink::SinkExt, stream::StreamExt};
 /// Returns 101 right away; `handle_socket` then runs the connection in its own task.
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
 ) -> impl IntoResponse {
     // finalize the upgrade process by returning upgrade callback.
-    // we can customize the callback by sending additional info such as address.
-    ws.on_upgrade(move |socket| handle_socket(socket, addr))
+    // user_id comes from the token require_auth checked, so it's fixed for this connection.
+    ws.on_upgrade(move |socket| handle_socket(socket, addr, state, user.user_id))
 }
 
 /// Actual websocket statemachine (one will be spawned per connection)
-pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr) {
+pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<AppState>, user_id: i64) {
     if ping_socket(&mut socket, who).await.is_err() {
         return; // can't send, nothing to salvage
     }
@@ -50,7 +56,28 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr) {
             continue;
         };
 
-        // TODO: Our logic on client recieve
+        match client_msg {
+            ClientMsg::Chat { room_id, text } => {
+                // room_id comes from the client, so check it; skips on DB error or not a member
+                let Ok(true) = rooms::db::is_member(&state, room_id, user_id).await else {
+                    continue;
+                };
+
+                // save first, so the client only gets back what was stored
+                let Ok(saved) =
+                    messages::db::insert_user_message(&state, room_id, user_id, &text).await
+                else {
+                    continue;
+                };
+
+                let reply = ServerMsg::Chat { text: saved.body };
+                let json = serde_json::to_string(&reply).unwrap();
+
+                if sender.send(Message::Text(json.into())).await.is_err() {
+                    break;
+                }
+            }
+        }
     }
 }
 
