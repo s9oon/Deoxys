@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type")]
 pub enum ClientMsg {
-    Chat { text: String },
+    Chat { room_id: i64, text: String },
 }
 
 /// Server -> Client, during Websocket connection
