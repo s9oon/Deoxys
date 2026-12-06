@@ -1,10 +1,12 @@
 use axum::{
+    body::Bytes,
     extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade},
     response::IntoResponse,
-    body::Bytes,
 };
 
-use std::{net::SocketAddr};
+use shared::ClientMsg;
+
+use std::net::SocketAddr;
 
 // Allows extracting the IP of the connecting user
 use axum::extract::connect_info::ConnectInfo;
@@ -15,7 +17,10 @@ use futures_util::{sink::SinkExt, stream::StreamExt};
 
 /// GET /ws: upgrades the HTTP request to a WebSocket.
 /// Returns 101 right away; `handle_socket` then runs the connection in its own task.
-pub async fn ws_handler(ws: WebSocketUpgrade, ConnectInfo(addr): ConnectInfo<SocketAddr>) -> impl IntoResponse {
+pub async fn ws_handler(
+    ws: WebSocketUpgrade,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
     // finalize the upgrade process by returning upgrade callback.
     // we can customize the callback by sending additional info such as address.
     ws.on_upgrade(move |socket| handle_socket(socket, addr))
@@ -27,13 +32,35 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr) {
         return; // can't send, nothing to salvage
     }
 
-    // TODO: Rest of the websocket handling
+    let (mut sender, mut receiver) = socket.split();
+
+    // Loop listening for client messages
+    while let Some(Ok(msg)) = receiver.next().await {
+        // Only handle text, ignore other message types
+        let Message::Text(text) = msg else {
+            // Abort loop if connection closed
+            if matches!(msg, Message::Close(_)) {
+                break;
+            }
+            continue;
+        };
+
+        // Deserialize message
+        let Ok(client_msg) = serde_json::from_str::<ClientMsg>(&text) else {
+            continue;
+        };
+
+        // TODO: Our logic on client recieve
+    }
 }
 
 /// Sends a ping to check the connection is alive.
 /// An error means the socket can't send anymore and should be closed.
 async fn ping_socket(socket: &mut WebSocket, who: SocketAddr) -> Result<(), axum::Error> {
-    match socket.send(Message::Ping(Bytes::from_static(&[1, 2, 3]))).await {
+    match socket
+        .send(Message::Ping(Bytes::from_static(&[1, 2, 3])))
+        .await
+    {
         Ok(()) => {
             tracing::debug!(%who, "pinged");
             Ok(())
