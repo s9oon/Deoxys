@@ -7,7 +7,7 @@ use crate::auth::{google, redirect};
 use crate::session_store;
 use shared::LoginRequest;
 
-/// Emitted once the backend accepts the sign-in, carrying the session token; Root switches to Home on it
+/// Emitted once the backend accepts the sign-in, carrying the session token; Shell switches to Home on it
 pub struct SignedIn(pub String);
 
 pub struct SignIn;
