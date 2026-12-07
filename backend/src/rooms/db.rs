@@ -14,6 +14,29 @@ pub async fn is_member(state: &AppState, room_id: i64, user_id: i64) -> Result<b
     Ok(row.is_some())
 }
 
+/// Creates a room and makes its creator a member, in one transaction. Returns the new room's id
+pub async fn create_room(state: &AppState, name: &str, user_id: i64) -> Result<i64, sqlx::Error> {
+    // An early return before commit drops tx, which rolls back: never a room without its creator
+    let mut tx = state.database.begin().await?;
+
+    let (room_id,): (i64,) =
+        sqlx::query_as("INSERT INTO rooms (name, created_by) VALUES ($1, $2) RETURNING id")
+            .bind(name)
+            .bind(user_id)
+            .fetch_one(&mut *tx)
+            .await?;
+
+    sqlx::query("INSERT INTO room_members (room_id, user_id) VALUES ($1, $2)")
+        .bind(room_id)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+
+    Ok(room_id)
+}
+
 /// The latest messages in a room (up to 50), newest first
 pub async fn latest_messages(state: &AppState, room_id: i64) -> Result<Vec<Message>, sqlx::Error> {
     // created_at::TEXT because Message.created_at is a String and sqlx won't decode TIMESTAMPTZ into one
