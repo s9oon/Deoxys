@@ -4,9 +4,9 @@ use gpui_kit::*;
 
 use crate::api::{self, MeError};
 use crate::session_store;
-use crate::side_panel::SidePanel;
+use crate::side_panel::{FindRoom, SidePanel};
 
-/// Emitted when /me says the token is no good; Root switches to SignIn on it
+/// Emitted when /me says the token is no good; Shell switches to SignIn on it
 pub struct SignedOut;
 
 /// Where loading the signed-in user's profile is at
@@ -97,6 +97,11 @@ impl Render for Home {
             .size_full()
             .flex()
             .flex_row()
+            // Ctrl+K from anywhere in Home, e.g. while typing a message
+            .on_action(cx.listener(|this, _: &FindRoom, window, cx| {
+                this.side_panel
+                    .update(cx, |panel, cx| panel.open_search_dialog(window, cx));
+            }))
             .child(self.side_panel.clone())
             .child(main)
     }
