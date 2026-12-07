@@ -10,6 +10,8 @@ use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+//use crate::api;
+
 actions!(side_panel, [FindRoom]);
 
 /// Silver strip down the left of Home. Its own view so it can grow (or become an overlay) on its own
@@ -29,6 +31,12 @@ impl SidePanel {
 
     fn select_room(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.selected = Some(ix);
+        /*
+        if let Some(token) = session_store::load() {
+            let messages = api::fetch_messages(&token, room_id);
+        }
+        */
+
         cx.notify();
     }
 
