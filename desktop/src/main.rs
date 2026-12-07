@@ -87,6 +87,11 @@ fn main() {
             colors.foreground = cream;
             colors.secondary_hover = rgb(0x4a0c0c).into();
             colors.secondary_active = rgb(0x5c1010).into();
+            // Icon colour of ghost buttons (side panel search, +, pencil); dark by default
+            colors.secondary_foreground = cream;
+            colors.button_secondary_foreground = cream;
+            // Text of default buttons such as Cancel
+            colors.button_foreground = cream;
 
             // Dialogs and the room search palette: panel red instead of the default white
             colors.background = rgb(0x1c0304).into();
