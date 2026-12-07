@@ -73,7 +73,8 @@ fn sign_in_page(cx: &mut Context<Shell>) -> Page {
 }
 
 fn main() {
-    application().with_assets(assets::Assets).run(|cx| {
+    // AllAssets: the full Lucide set. The default Assets has no pencil or hash icon
+    application().with_assets(assets::AllAssets).run(|cx| {
         init(cx);
         // KeyBinding::new parses without knowing the OS, so "secondary-k" is rejected; spell out ctrl
         cx.bind_keys([KeyBinding::new("ctrl-k", side_panel::FindRoom, None)]);
@@ -81,9 +82,44 @@ fn main() {
         // The title bar's minimise/maximise/close icons use the theme's foreground,
         // which is dark by default and vanishes on red
         Theme::update(cx, |theme| {
-            theme.colors.foreground = rgb(0xecdcc8).into();
-            theme.colors.secondary_hover = rgb(0x4a0c0c).into();
-            theme.colors.secondary_active = rgb(0x5c1010).into();
+            let cream = rgb(0xecdcc8).into();
+            let colors = &mut theme.colors;
+            colors.foreground = cream;
+            colors.secondary_hover = rgb(0x4a0c0c).into();
+            colors.secondary_active = rgb(0x5c1010).into();
+
+            // Dialogs and the room search palette: panel red instead of the default white
+            colors.background = rgb(0x1c0304).into();
+            colors.popover = rgb(0x1c0304).into();
+            colors.popover_foreground = cream;
+            colors.border = rgb(0x4a0c0c).into();
+            colors.input = rgb(0x4a0c0c).into();
+            colors.ring = rgb(0xa61c28).into();
+            colors.caret = cream;
+            colors.muted_foreground = rgb(0xb3a08e).into();
+            // Highlighted row in the palette
+            colors.accent = rgb(0x4a0c0c).into();
+            colors.accent_foreground = cream;
+
+            // Primary (Create, Save, alert OK) uses the same wine red as Sign in with Google
+            colors.primary = rgb(0x8b1520).into();
+            colors.primary_hover = rgb(0xa61c28).into();
+            colors.primary_active = rgb(0x6e0f18).into();
+            colors.primary_foreground = cream;
+            colors.button_primary = colors.primary;
+            colors.button_primary_hover = colors.primary_hover;
+            colors.button_primary_active = colors.primary_active;
+            colors.button_primary_foreground = cream;
+
+            // Danger (Delete) is a brighter red so it stands apart from primary
+            colors.danger = rgb(0xdc2626).into();
+            colors.danger_hover = rgb(0xef4444).into();
+            colors.danger_active = rgb(0xb91c1c).into();
+            colors.danger_foreground = cream;
+            colors.button_danger = colors.danger;
+            colors.button_danger_hover = colors.danger_hover;
+            colors.button_danger_active = colors.danger_active;
+            colors.button_danger_foreground = cream;
         });
 
         let bounds = Bounds::centered(None, size(px(960.), px(640.)), cx);
