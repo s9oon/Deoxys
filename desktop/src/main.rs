@@ -75,7 +75,8 @@ fn sign_in_page(cx: &mut Context<Shell>) -> Page {
 fn main() {
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
-        cx.bind_keys([KeyBinding::new("secondary-k", side_panel::FindRoom, None)]);
+        // KeyBinding::new parses without knowing the OS, so "secondary-k" is rejected; spell out ctrl
+        cx.bind_keys([KeyBinding::new("ctrl-k", side_panel::FindRoom, None)]);
 
         // The title bar's minimise/maximise/close icons use the theme's foreground,
         // which is dark by default and vanishes on red
