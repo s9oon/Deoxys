@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::{Json, extract::Path, extract::State, http::StatusCode};
 
 use crate::{extractors::AuthUser, state::AppState};
-use shared::Message;
+use shared::{CreateRoomRequest, Message};
 
 /// GET /rooms/{room_id}/messages: the latest messages in a room, newest first
 pub async fn messages(
@@ -25,12 +25,19 @@ pub async fn messages(
         return Err(StatusCode::NOT_FOUND);
     }
 
-    let messages = db::latest_messages(&state, room_id)
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "database error loading messages");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+    let messages = db::latest_messages(&state, room_id).await.map_err(|e| {
+        tracing::error!(error = %e, "database error loading messages");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     Ok(Json(messages))
+}
+
+/// POST /rooms: creates a room with the caller as its first member
+pub async fn create_room(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Json(req): Json<CreateRoomRequest>,
+) -> Result<(StatusCode, Json<i64>), StatusCode> {
+    todo!()
 }

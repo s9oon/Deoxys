@@ -47,5 +47,11 @@ pub struct Message {
     pub sender: String,       // "user" or "ai"
     pub user_id: Option<i64>, // None for AI messages
     pub body: String,
-    pub created_at: String,   // TIMESTAMPTZ sent as text (the query casts it)
+    pub created_at: String, // TIMESTAMPTZ sent as text (the query casts it)
+}
+
+// HTTP body for create a room
+#[derive(Serialize, Deserialize, Debug)]
+pub struct CreateRoomRequest {
+    pub name: String,
 }
