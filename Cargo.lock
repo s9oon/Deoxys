@@ -1456,6 +1456,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "oauth2",
+ "serde_json",
  "shared",
  "ureq",
 ]

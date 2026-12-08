@@ -24,6 +24,9 @@ async-tungstenite = { version = "0.35.0", features = ["smol-runtime"] }
 # split() and StreamExt/SinkExt for the WebSocket stream
 futures = "0.3.34"
 
+# Turns ClientMsg into JSON text frames for /ws
+serde_json = { workspace = true }
+
 [build-dependencies]
 # Loads the root .env in build.rs
 dotenvy = "0.15.7"
