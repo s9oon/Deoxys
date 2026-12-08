@@ -8,11 +8,12 @@ pub enum ClientMsg {
 }
 
 /// Server -> Client, during Websocket connection
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type")]
 pub enum ServerMsg {
     Error { message: String },
-    Chat { text: String },
+    /// A stored chat message, sent to every connected member of its room
+    Chat { message: Message },
 }
 
 /// Desktop -> backend, POST /auth/google
@@ -47,5 +48,17 @@ pub struct Message {
     pub sender: String,       // "user" or "ai"
     pub user_id: Option<i64>, // None for AI messages
     pub body: String,
-    pub created_at: String,   // TIMESTAMPTZ sent as text (the query casts it)
+    pub created_at: String, // TIMESTAMPTZ sent as text (the query casts it)
+}
+
+// HTTP body for create a room
+#[derive(Serialize, Deserialize, Debug)]
+pub struct CreateRoomRequest {
+    pub name: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Room {
+    pub id: i64,
+    pub name: String,
 }

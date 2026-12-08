@@ -1,5 +1,7 @@
 use sqlx::PgPool;
 
+use crate::hub::Hub;
+
 /// Shared state every handler can access (wrapped in Arc in main.rs)
 pub struct AppState {
     /// Pool of database connections, reused across requests
@@ -8,6 +10,8 @@ pub struct AppState {
     pub google: GoogleConfig,
     /// HTTP client for calling Google, reused across requests
     pub http: reqwest::Client,
+    /// Open WebSocket connections, and chat delivery through them
+    pub hub: Hub,
 }
 
 pub struct GoogleConfig {
@@ -29,6 +33,6 @@ impl AppState {
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
 
-        Ok(Self { database, google, http })
+        Ok(Self { database, google, http, hub: Hub::default() })
     }
 }
