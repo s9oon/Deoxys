@@ -7,6 +7,19 @@ use axum::{Json, extract::Path, extract::State, http::StatusCode};
 use crate::{extractors::AuthUser, state::AppState};
 use shared::{CreateRoomRequest, Message, Room};
 
+/// GET /rooms: every room the caller is a member of
+pub async fn list(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+) -> Result<Json<Vec<Room>>, StatusCode> {
+    let rooms = db::rooms_for_user(&state, user.user_id).await.map_err(|e| {
+        tracing::error!(error = %e, "database error listing rooms");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    Ok(Json(rooms))
+}
+
 /// GET /rooms/{room_id}/messages: the latest messages in a room, newest first
 pub async fn messages(
     State(state): State<Arc<AppState>>,

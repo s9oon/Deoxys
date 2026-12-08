@@ -1,4 +1,4 @@
-use shared::Message;
+use shared::{Message, Room};
 
 use crate::state::AppState;
 
@@ -12,6 +12,22 @@ pub async fn is_member(state: &AppState, room_id: i64, user_id: i64) -> Result<b
             .await?;
 
     Ok(row.is_some())
+}
+
+/// Every room the user is a member of, oldest first
+pub async fn rooms_for_user(state: &AppState, user_id: i64) -> Result<Vec<Room>, sqlx::Error> {
+    let rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT r.id, r.name
+         FROM rooms r
+         JOIN room_members m ON m.room_id = r.id
+         WHERE m.user_id = $1
+         ORDER BY r.created_at",
+    )
+    .bind(user_id)
+    .fetch_all(&state.database)
+    .await?;
+
+    Ok(rows.into_iter().map(|(id, name)| Room { id, name }).collect())
 }
 
 /// Ids of every member of the room
