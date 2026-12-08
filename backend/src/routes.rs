@@ -20,6 +20,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/me", get(users::me))
         .route("/rooms/{room_id}/messages", get(rooms::messages))
         .route("/ws", any(websocket::ws_handler))
+        .route("/rooms", any(rooms::create_room))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::middleware::require_auth,

@@ -55,3 +55,9 @@ pub struct Message {
 pub struct CreateRoomRequest {
     pub name: String,
 }
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Room {
+    pub id: i64,
+    pub name: String,
+}
