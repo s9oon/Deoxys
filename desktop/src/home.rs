@@ -66,6 +66,8 @@ impl Home {
         .detach();
 
         let side_panel = cx.new(|_| SidePanel::new());
+        Self::load_rooms(token.clone(), cx);
+
         cx.subscribe(&side_panel, |home, _, event: &RoomSelected, cx| {
             home.open_room(event.0, cx)
         })
@@ -79,6 +81,27 @@ impl Home {
             side_panel,
             message_input: None,
         }
+    }
+
+    /// Fills the side panel with the user's rooms once the backend answers
+    fn load_rooms(token: String, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { api::fetch_rooms(&token) })
+                .await;
+
+            let _ = this.update(cx, |home, cx| match result {
+                Ok(rooms) => home
+                    .side_panel
+                    .update(cx, |panel, cx| panel.set_rooms(rooms, cx)),
+                Err(MeError::SignedOut) => {
+                    session_store::clear();
+                    cx.emit(SignedOut);
+                }
+                Err(MeError::Other(e)) => eprintln!("loading rooms failed: {e}"),
+            });
+        })
+        .detach();
     }
 
     /// Shows the room right away (empty), then fills in its messages once the backend answers

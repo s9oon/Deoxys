@@ -60,3 +60,17 @@ pub fn create_room(token: &str, name: String) -> Result<Room, MeError> {
         .read_json()
         .map_err(|e| MeError::Other(e.to_string()))
 }
+
+/// GET /rooms: every room the signed-in user is a member of
+pub fn fetch_rooms(token: &str) -> Result<Vec<Room>, MeError> {
+    ureq::get(format!("{BACKEND_URL}/rooms"))
+        .header("Authorization", format!("Bearer {token}"))
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(401) => MeError::SignedOut,
+            e => MeError::Other(e.to_string()),
+        })?
+        .body_mut()
+        .read_json()
+        .map_err(|e| MeError::Other(e.to_string()))
+}

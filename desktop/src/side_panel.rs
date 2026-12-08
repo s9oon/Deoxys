@@ -22,7 +22,7 @@ pub struct RoomSelected(pub i64);
 /// Silver strip down the left of Home. Its own view so it can grow (or become an overlay) on its own
 #[derive(Default)]
 pub struct SidePanel {
-    /// Rooms created this session. Rename and delete are still local only
+    /// The user's rooms, loaded from the backend by Home. Rename and delete are still local only
     rooms: Vec<Room>,
     selected: Option<usize>,
 }
@@ -32,6 +32,13 @@ impl EventEmitter<RoomSelected> for SidePanel {}
 impl SidePanel {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Replaces the list with the rooms Home loaded; nothing is selected yet
+    pub fn set_rooms(&mut self, rooms: Vec<Room>, cx: &mut Context<Self>) {
+        self.rooms = rooms;
+        self.selected = None;
+        cx.notify();
     }
 
     fn select_room(&mut self, ix: usize, cx: &mut Context<Self>) {
