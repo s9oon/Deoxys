@@ -2,9 +2,11 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::*;
 
+use shared::Message;
+
 use crate::api::{self, MeError};
 use crate::session_store;
-use crate::side_panel::{FindRoom, SidePanel};
+use crate::side_panel::{FindRoom, RoomSelected, SidePanel};
 
 /// Emitted when /me says the token is no good; Shell switches to SignIn on it
 pub struct SignedOut;
@@ -20,7 +22,12 @@ enum Profile {
 }
 
 pub struct Home {
+    token: String,
     profile: Profile,
+    /// The room picked in the side panel, if any
+    room: Option<i64>,
+    /// The open room's messages, oldest first
+    messages: Vec<Message>,
     side_panel: Entity<SidePanel>,
     /// Created on first render, because InputState needs a Window and new() doesn't get one
     message_input: Option<Entity<InputState>>,
@@ -31,14 +38,18 @@ impl EventEmitter<SignedOut> for Home {}
 impl Home {
     /// Opens with "Loading…" and asks the backend who the token belongs to
     pub fn new(token: String, cx: &mut Context<Self>) -> Self {
+        let me_token = token.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { api::fetch_me(&token) })
+                .background_spawn(async move { api::fetch_me(&me_token) })
                 .await;
 
             let _ = this.update(cx, |home, cx| {
                 match result {
-                    Ok(_) => home.profile = Profile::Loaded,
+                    Ok(_) => {
+                        home.profile = Profile::Loaded;
+
+                    }
                     Err(MeError::SignedOut) => {
                         session_store::clear();
                         cx.emit(SignedOut);
@@ -54,11 +65,56 @@ impl Home {
         })
         .detach();
 
+        let side_panel = cx.new(|_| SidePanel::new());
+        cx.subscribe(&side_panel, |home, _, event: &RoomSelected, cx| {
+            home.open_room(event.0, cx)
+        })
+        .detach();
+
         Self {
+            token,
             profile: Profile::Loading,
-            side_panel: cx.new(|_| SidePanel::new()),
+            room: None,
+            messages: Vec::new(),
+            side_panel,
             message_input: None,
         }
+    }
+
+    /// Shows the room right away (empty), then fills in its messages once the backend answers
+    fn open_room(&mut self, room_id: i64, cx: &mut Context<Self>) {
+        self.room = Some(room_id);
+        self.messages.clear();
+        cx.notify();
+
+        let token = self.token.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { api::fetch_messages(&token, room_id) })
+                .await;
+
+            let _ = this.update(cx, |home, cx| {
+                // Another room was picked while this one loaded; its answer is no longer wanted
+                if home.room != Some(room_id) {
+                    return;
+                }
+                match result {
+                    Ok(mut messages) => {
+                        // The backend sends newest first; the list reads top to bottom
+                        messages.reverse();
+                        home.messages = messages;
+                    }
+                    Err(MeError::SignedOut) => {
+                        session_store::clear();
+                        cx.emit(SignedOut);
+                        return;
+                    }
+                    Err(MeError::Other(e)) => eprintln!("loading messages failed: {e}"),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }
 
@@ -90,7 +146,22 @@ impl Render for Home {
             .h_full()
             .flex()
             .flex_col()
-            .child(div().flex_1().p_3().children(error))
+            .child(
+                div()
+                    .id("messages")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(error)
+                    .children(
+                        self.messages
+                            .iter()
+                            .map(|message| div().child(message.body.clone())),
+                    ),
+            )
             .child(text_bar);
 
         div()

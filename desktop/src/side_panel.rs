@@ -16,6 +16,9 @@ use crate::{api, session_store};
 
 actions!(side_panel, [FindRoom]);
 
+/// Emitted when a room is picked (clicked, found with search, or just created); carries its id
+pub struct RoomSelected(pub i64);
+
 /// Silver strip down the left of Home. Its own view so it can grow (or become an overlay) on its own
 #[derive(Default)]
 pub struct SidePanel {
@@ -24,6 +27,8 @@ pub struct SidePanel {
     selected: Option<usize>,
 }
 
+impl EventEmitter<RoomSelected> for SidePanel {}
+
 impl SidePanel {
     pub fn new() -> Self {
         Self::default()
@@ -31,11 +36,8 @@ impl SidePanel {
 
     fn select_room(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.selected = Some(ix);
-
-        if let Some(token) = session_store::load() {
-            let messages = api::fetch_messages(&token, self.rooms[ix].id);
-        }
-
+        // Home loads the room's messages
+        cx.emit(RoomSelected(self.rooms[ix].id));
         cx.notify();
     }
 
@@ -62,9 +64,8 @@ impl SidePanel {
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(room) => {
                     this.rooms.push(room);
-                    this.selected = Some(this.rooms.len() - 1);
+                    this.select_room(this.rooms.len() - 1, cx);
                     window.close_dialog(cx);
-                    cx.notify();
                 }
                 // Dialog stays open so the name isn't lost
                 Err(api::MeError::SignedOut) => eprintln!("creating room failed: signed out"),
