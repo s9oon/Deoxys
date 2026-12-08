@@ -6,18 +6,21 @@ use axum::{
 
 use axum::extract::State;
 
-use shared::{ClientMsg, ServerMsg};
+use shared::ClientMsg;
 
 use std::{net::SocketAddr, sync::Arc};
 
-use crate::{extractors::AuthUser, messages, rooms, state::AppState};
+use crate::{extractors::AuthUser, rooms, state::AppState};
 
 // Allows extracting the IP of the connecting user
 use axum::extract::connect_info::ConnectInfo;
 use axum::extract::ws::CloseFrame;
 
 // Allows splitting the websocket stream into separate TX and RX branches
-use futures_util::{sink::SinkExt, stream::StreamExt};
+use futures_util::{
+    sink::SinkExt,
+    stream::{SplitStream, StreamExt},
+};
 
 /// GET /ws: upgrades the HTTP request to a WebSocket.
 /// Returns 101 right away; `handle_socket` then runs the connection in its own task.
@@ -38,8 +41,34 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<Ap
         return; // can't send, nothing to salvage
     }
 
-    let (mut sender, mut receiver) = socket.split();
+    let (mut sender, receiver) = socket.split();
 
+    // The hub drops messages in this connection's inbox; the write task below sends them out
+    let (connection_id, mut inbox) = state.hub.join(user_id);
+
+    let mut write_task = tokio::spawn(async move {
+        while let Some(msg) = inbox.recv().await {
+            let json = serde_json::to_string(&msg).unwrap();
+            if sender.send(Message::Text(json.into())).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    let read_state = state.clone();
+    let mut read_task = tokio::spawn(read_loop(receiver, read_state, user_id));
+
+    // Whichever side stops first (client left, or socket can't send) ends the other
+    tokio::select! {
+        _ = &mut write_task => read_task.abort(),
+        _ = &mut read_task => write_task.abort(),
+    }
+
+    state.hub.leave(user_id, connection_id);
+}
+
+/// Reads client messages until the socket closes
+async fn read_loop(mut receiver: SplitStream<WebSocket>, state: Arc<AppState>, user_id: i64) {
     // Loop listening for client messages
     while let Some(Ok(msg)) = receiver.next().await {
         // Only handle text, ignore other message types
@@ -63,18 +92,9 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<Ap
                     continue;
                 };
 
-                // save first, so the client only gets back what was stored
-                let Ok(saved) =
-                    messages::db::insert_user_message(&state, room_id, user_id, &text).await
-                else {
-                    continue;
-                };
-
-                let reply = ServerMsg::Chat { text: saved.body };
-                let json = serde_json::to_string(&reply).unwrap();
-
-                if sender.send(Message::Text(json.into())).await.is_err() {
-                    break;
+                // Saves it and delivers it to every connected member, this connection included
+                if let Err(e) = state.hub.post_chat(&state, room_id, user_id, &text).await {
+                    tracing::error!(error = %e, "database error posting chat message");
                 }
             }
         }

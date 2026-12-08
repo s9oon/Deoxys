@@ -8,11 +8,12 @@ pub enum ClientMsg {
 }
 
 /// Server -> Client, during Websocket connection
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type")]
 pub enum ServerMsg {
     Error { message: String },
-    Chat { text: String },
+    /// A stored chat message, sent to every connected member of its room
+    Chat { message: Message },
 }
 
 /// Desktop -> backend, POST /auth/google

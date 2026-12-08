@@ -14,6 +14,14 @@ pub async fn is_member(state: &AppState, room_id: i64, user_id: i64) -> Result<b
     Ok(row.is_some())
 }
 
+/// Ids of every member of the room
+pub async fn member_ids(state: &AppState, room_id: i64) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT user_id FROM room_members WHERE room_id = $1")
+        .bind(room_id)
+        .fetch_all(&state.database)
+        .await
+}
+
 /// Creates a room and makes its creator a member, in one transaction. Returns the new room's id
 pub async fn create_room(state: &AppState, name: &str, user_id: i64) -> Result<i64, sqlx::Error> {
     // An early return before commit drops tx, which rolls back: never a room without its creator
