@@ -10,32 +10,31 @@ use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-//use crate::api;
+use shared::Room;
+
+use crate::{api, session_store};
 
 actions!(side_panel, [FindRoom]);
 
 /// Silver strip down the left of Home. Its own view so it can grow (or become an overlay) on its own
+#[derive(Default)]
 pub struct SidePanel {
-    /// UI-only for now: example rooms kept in memory, nothing is saved
-    rooms: Vec<String>,
+    /// Rooms created this session. Rename and delete are still local only
+    rooms: Vec<Room>,
     selected: Option<usize>,
 }
 
 impl SidePanel {
     pub fn new() -> Self {
-        Self {
-            rooms: vec!["general".into()],
-            selected: Some(0),
-        }
+        Self::default()
     }
 
     fn select_room(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.selected = Some(ix);
-        /*
+
         if let Some(token) = session_store::load() {
-            let messages = api::fetch_messages(&token, room_id);
+            let messages = api::fetch_messages(&token, self.rooms[ix].id);
         }
-        */
 
         cx.notify();
     }
@@ -50,10 +49,29 @@ impl SidePanel {
         if name.is_empty() {
             return;
         }
-        self.rooms.push(name);
-        self.selected = Some(self.rooms.len() - 1);
-        window.close_dialog(cx);
-        cx.notify();
+        let Some(token) = session_store::load() else {
+            return;
+        };
+
+        // ureq blocks, so the request runs on a background thread; the dialog stays open until it answers
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { api::create_room(&token, name) })
+                .await;
+
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(room) => {
+                    this.rooms.push(room);
+                    this.selected = Some(this.rooms.len() - 1);
+                    window.close_dialog(cx);
+                    cx.notify();
+                }
+                // Dialog stays open so the name isn't lost
+                Err(api::MeError::SignedOut) => eprintln!("creating room failed: signed out"),
+                Err(api::MeError::Other(e)) => eprintln!("creating room failed: {e}"),
+            });
+        })
+        .detach();
     }
 
     fn rename_room(
@@ -67,7 +85,7 @@ impl SidePanel {
         if name.is_empty() {
             return;
         }
-        self.rooms[ix] = name;
+        self.rooms[ix].name = name;
         window.close_dialog(cx);
         cx.notify();
     }
@@ -126,7 +144,7 @@ impl SidePanel {
                 .read(cx)
                 .rooms
                 .iter()
-                .map(|name| CommandItem::new().icon(IconName::Hash).label(name.clone()))
+                .map(|room| CommandItem::new().icon(IconName::Hash).label(room.name.clone()))
                 .collect::<Vec<_>>();
             let panel = panel.clone();
 
@@ -146,7 +164,7 @@ impl SidePanel {
 
     /// Pencil button: rename the room, or delete it after a confirm
     fn open_edit_dialog(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.rooms[ix].clone();
+        let name = self.rooms[ix].name.clone();
         let input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("Room name")
@@ -302,7 +320,7 @@ impl Render for SidePanel {
             .rooms
             .iter()
             .enumerate()
-            .map(|(ix, name)| self.render_room(ix, name, cx))
+            .map(|(ix, room)| self.render_room(ix, &room.name, cx))
             .collect::<Vec<_>>();
 
         div()

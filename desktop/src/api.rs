@@ -1,4 +1,4 @@
-use shared::{LoginRequest, LoginResponse, Message, UserProfile};
+use shared::{CreateRoomRequest, LoginRequest, LoginResponse, Message, Room, UserProfile};
 
 const BACKEND_URL: &str = env!("BACKEND_URL");
 
@@ -39,6 +39,20 @@ pub fn fetch_messages(token: &str, room_id: i64) -> Result<Vec<Message>, MeError
         .call()
         .map_err(|e| match e {
             // Only 401 means a bad token here; 404 just means "not in that room"
+            ureq::Error::StatusCode(401) => MeError::SignedOut,
+            e => MeError::Other(e.to_string()),
+        })?
+        .body_mut()
+        .read_json()
+        .map_err(|e| MeError::Other(e.to_string()))
+}
+
+/// POST /rooms: creates a room with the caller as its first member
+pub fn create_room(token: &str, name: String) -> Result<Room, MeError> {
+    ureq::post(format!("{BACKEND_URL}/rooms"))
+        .header("Authorization", format!("Bearer {token}"))
+        .send_json(CreateRoomRequest { name })
+        .map_err(|e| match e {
             ureq::Error::StatusCode(401) => MeError::SignedOut,
             e => MeError::Other(e.to_string()),
         })?
