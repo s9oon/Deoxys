@@ -2,7 +2,7 @@ use crate::api::BACKEND_URL;
 use async_tungstenite::smol::{ConnectStream, connect_async};
 use async_tungstenite::tungstenite::Message;
 use async_tungstenite::tungstenite::client::IntoClientRequest;
-use async_tungstenite::{WebSocketReceiver, WebSocketStream};
+use async_tungstenite::{WebSocketReceiver, WebSocketSender, WebSocketStream};
 use futures::StreamExt;
 use shared::{ClientMsg, ServerMsg};
 
@@ -22,7 +22,7 @@ pub async fn connect_to_websocket(
 
 pub async fn send_message(
     msg: &ClientMsg,
-    ws: &mut WebSocketStream<ConnectStream>,
+    ws: &mut WebSocketSender<ConnectStream>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let json = serde_json::to_string(msg)?;
     ws.send(Message::text(json)).await?;
