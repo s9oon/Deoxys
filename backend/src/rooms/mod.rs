@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use axum::{Json, extract::Path, extract::State, http::StatusCode};
 
-use crate::{extractors::AuthUser, state::AppState};
-use shared::{CreateRoomRequest, Message, Room};
+use crate::{extractors::AuthUser, messages, state::AppState};
+use shared::{CreateRoomRequest, Message, Room, SendMessageRequest, ServerMsg};
 
 /// GET /rooms: every room the caller is a member of
 pub async fn list(
@@ -44,6 +44,53 @@ pub async fn messages(
     })?;
 
     Ok(Json(messages))
+}
+
+/// POST /rooms/{room_id}/messages: stores a message, then delivers it over /ws
+/// to every connected member of the room, the sender included
+pub async fn post_message(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Path(room_id): Path<i64>,
+    Json(req): Json<SendMessageRequest>,
+) -> Result<(StatusCode, Json<Message>), StatusCode> {
+    let member = db::is_member(&state, room_id, user.user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "database error checking room membership");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    // 404, not 403, so outsiders can't tell whether the room exists
+    if !member {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let text = req.text.trim();
+    if text.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    // Saved first, so members only ever receive the stored row (with its real id and created_at)
+    let message = messages::db::insert_user_message(&state, room_id, user.user_id, text)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "database error saving message");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    let members = db::member_ids(&state, room_id).await.map_err(|e| {
+        tracing::error!(error = %e, "database error loading room members");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    state.hub.send_to(
+        &members,
+        &ServerMsg::Chat {
+            message: message.clone(),
+        },
+    );
+
+    Ok((StatusCode::CREATED, Json(message)))
 }
 
 /// POST /rooms: creates a room with the caller as its first member

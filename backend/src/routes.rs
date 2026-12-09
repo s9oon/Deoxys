@@ -18,7 +18,10 @@ pub fn router(state: Arc<AppState>) -> Router {
     // Everything here needs "Authorization: Bearer <token>"; handlers get it as AuthUser
     let protected = Router::new()
         .route("/me", get(users::me))
-        .route("/rooms/{room_id}/messages", get(rooms::messages))
+        .route(
+            "/rooms/{room_id}/messages",
+            get(rooms::messages).post(rooms::post_message),
+        )
         .route("/ws", any(websocket::ws_handler))
         .route("/rooms", get(rooms::list).post(rooms::create_room))
         .route_layer(middleware::from_fn_with_state(
