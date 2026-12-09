@@ -2,11 +2,12 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::*;
 
-use shared::Message;
+use shared::{Message, ServerMsg};
 
 use crate::api::{self, MeError};
 use crate::session_store;
 use crate::side_panel::{FindRoom, RoomSelected, SidePanel};
+use crate::websocket;
 
 /// Emitted when /me says the token is no good; Shell switches to SignIn on it
 pub struct SignedOut;
@@ -67,6 +68,7 @@ impl Home {
 
         let side_panel = cx.new(|_| SidePanel::new());
         Self::load_rooms(token.clone(), cx);
+        Self::listen(token.clone(), cx);
 
         cx.subscribe(&side_panel, |home, _, event: &RoomSelected, cx| {
             home.open_room(event.0, cx)
@@ -100,6 +102,36 @@ impl Home {
                 }
                 Err(MeError::Other(e)) => eprintln!("loading rooms failed: {e}"),
             });
+        })
+        .detach();
+    }
+
+    /// Opens the /ws connection and adds each chat message for the open room as it arrives
+    fn listen(token: String, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let ws = match websocket::connect_to_websocket(&token).await {
+                Ok(ws) => ws,
+                Err(e) => return eprintln!("websocket connect failed: {e}"),
+            };
+            // The write half isn't used yet; holding it keeps it alive with the read half
+            let (_write, mut read) = ws.split();
+
+            while let Some(msg) = websocket::next_message(&mut read).await {
+                let updated = this.update(cx, |home, cx| match msg {
+                    ServerMsg::Chat { message } => {
+                        // Messages for rooms other than the open one aren't shown
+                        if home.room == Some(message.room_id) {
+                            home.messages.push(message);
+                            cx.notify();
+                        }
+                    }
+                    ServerMsg::Error { message } => eprintln!("server error: {message}"),
+                });
+                // Home has been dropped, so nothing is left to update
+                if updated.is_err() {
+                    break;
+                }
+            }
         })
         .detach();
     }
