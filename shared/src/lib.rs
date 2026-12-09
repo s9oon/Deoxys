@@ -56,6 +56,13 @@ pub struct SendMessageRequest {
     pub text: String,
 }
 
+/// Desktop -> backend, POST /rooms/{room_id}/members
+#[derive(Serialize, Deserialize, Debug)]
+pub struct InviteRequest {
+    /// Id of the user to add to the room
+    pub user_id: i64,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Room {
     pub id: i64,
