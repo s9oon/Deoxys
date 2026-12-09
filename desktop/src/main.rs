@@ -4,6 +4,7 @@ mod home;
 mod session_store;
 mod side_panel;
 mod sign_in;
+mod websocket;
 
 use gpui_kit::component::{Root, Theme, TitleBar};
 use gpui_kit::*;

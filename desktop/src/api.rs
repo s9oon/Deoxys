@@ -1,6 +1,6 @@
 use shared::{CreateRoomRequest, LoginRequest, LoginResponse, Message, Room, UserProfile};
 
-const BACKEND_URL: &str = env!("BACKEND_URL");
+pub(crate) const BACKEND_URL: &str = env!("BACKEND_URL");
 
 pub fn send_login(req: &LoginRequest) -> Result<LoginResponse, String> {
     ureq::post(format!("{BACKEND_URL}/auth/google"))
