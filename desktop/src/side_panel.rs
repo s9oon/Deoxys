@@ -3,6 +3,7 @@ use std::cell::Cell;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::avatar::Avatar;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -10,7 +11,7 @@ use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use shared::Room;
+use shared::{Room, UserProfile};
 
 use crate::{api, session_store};
 
@@ -25,6 +26,8 @@ pub struct SidePanel {
     /// The user's rooms, loaded from the backend by Home. Rename and delete are still local only
     rooms: Vec<Room>,
     selected: Option<usize>,
+    /// The signed-in user, from /me; None until Home has loaded it
+    profile: Option<UserProfile>,
 }
 
 impl EventEmitter<RoomSelected> for SidePanel {}
@@ -38,6 +41,12 @@ impl SidePanel {
     pub fn set_rooms(&mut self, rooms: Vec<Room>, cx: &mut Context<Self>) {
         self.rooms = rooms;
         self.selected = None;
+        cx.notify();
+    }
+
+    /// Shows the signed-in user on the avatar and in the profile dialog
+    pub fn set_profile(&mut self, profile: UserProfile, cx: &mut Context<Self>) {
+        self.profile = Some(profile);
         cx.notify();
     }
 
@@ -231,6 +240,47 @@ impl SidePanel {
         });
     }
 
+    /// Avatar button: the signed-in user's name, email and id, with a button to copy the id
+    fn open_profile_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(profile) = self.profile.clone() else {
+            return;
+        };
+
+        window.open_dialog(cx, move |dialog, _, _| {
+            let id = profile.id.to_string();
+            let details = div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .when_some(profile.name.clone(), |details, name| {
+                    details.child(div().text_lg().child(name))
+                })
+                .child(div().text_sm().child(profile.email.clone()))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_sm()
+                        .child(format!("User id: {id}"))
+                        .child(
+                            Clipboard::new("copy-user-id")
+                                .value(id)
+                                .tooltip("Copy user id"),
+                        ),
+                );
+
+            dialog.title("Profile").child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_4()
+                    .child(profile_avatar(&profile).large())
+                    .child(details),
+            )
+        });
+    }
+
     /// Runs `submit` when Enter is pressed in `input`
     fn submit_on_enter(
         &mut self,
@@ -292,11 +342,31 @@ impl SidePanel {
     }
 }
 
+/// The user's picture, or their initials (or a person icon) when there isn't one
+fn profile_avatar(profile: &UserProfile) -> Avatar {
+    Avatar::new()
+        .name(
+            profile
+                .name
+                .clone()
+                .unwrap_or_else(|| profile.email.clone()),
+        )
+        .when_some(profile.avatar_url.clone(), |avatar, url| avatar.src(url))
+}
+
 impl Render for SidePanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // No src yet, so Avatar shows its default person icon.
-        // Clicking it will open the profile page later
-        let profile = div().id("profile").cursor_pointer().child(Avatar::new());
+        // Person icon until /me has loaded; then the user's picture or initials
+        let avatar = self
+            .profile
+            .as_ref()
+            .map_or_else(Avatar::new, profile_avatar);
+        let profile =
+            div().w_full().flex().justify_end().child(
+                div().id("profile").cursor_pointer().child(avatar).on_click(
+                    cx.listener(|this, _, window, cx| this.open_profile_dialog(window, cx)),
+                ),
+            );
 
         let header = div()
             .w_full()

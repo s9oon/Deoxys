@@ -1,16 +1,7 @@
 //imports
-mod auth;
-mod extractors;
-mod routes;
-mod hub;
-mod messages;
-mod rooms;
-mod state;
-mod users;
-mod websocket;
-
+use backend::routes;
+use backend::state::{AppState, GoogleConfig};
 use std::{net::SocketAddr, sync::Arc};
-use state::{AppState, GoogleConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
