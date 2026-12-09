@@ -21,10 +21,10 @@ dirs = "7.0.0"
 # Handle websocket connections
 async-tungstenite = { version = "0.35.0", features = ["smol-runtime"] }
 
-# split() and StreamExt/SinkExt for the WebSocket stream
+# StreamExt::next() for reading the WebSocket stream
 futures = "0.3.34"
 
-# Turns ClientMsg into JSON text frames for /ws
+# Parses /ws text frames into ServerMsg
 serde_json = { workspace = true }
 
 [build-dependencies]

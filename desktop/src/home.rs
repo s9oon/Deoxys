@@ -1,10 +1,8 @@
-use futures::StreamExt;
-use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::*;
 
-use shared::{ClientMsg, Message, ServerMsg};
+use shared::{Message, ServerMsg};
 
 use crate::api::{self, MeError};
 use crate::session_store;
@@ -34,8 +32,6 @@ pub struct Home {
     side_panel: Entity<SidePanel>,
     /// Created on first render, because InputState needs a Window and new() doesn't get one
     message_input: Option<Entity<InputState>>,
-    /// Queue of messages for the /ws connection to send
-    outgoing: UnboundedSender<ClientMsg>,
 }
 
 impl EventEmitter<SignedOut> for Home {}
@@ -72,8 +68,7 @@ impl Home {
 
         let side_panel = cx.new(|_| SidePanel::new());
         Self::load_rooms(token.clone(), cx);
-        let (outgoing, outgoing_rx) = unbounded();
-        Self::listen(token.clone(), outgoing_rx, cx);
+        Self::listen(token.clone(), cx);
 
         cx.subscribe(&side_panel, |home, _, event: &RoomSelected, cx| {
             home.open_room(event.0, cx)
@@ -87,7 +82,6 @@ impl Home {
             messages: Vec::new(),
             side_panel,
             message_input: None,
-            outgoing,
         }
     }
 
@@ -112,28 +106,15 @@ impl Home {
         .detach();
     }
 
-    /// Opens the /ws connection, sends whatever arrives on `outgoing`,
-    /// and adds each chat message for the open room as it arrives
-    fn listen(token: String, mut outgoing: UnboundedReceiver<ClientMsg>, cx: &mut Context<Self>) {
+    /// Opens the /ws connection and adds each chat message for the open room as it arrives
+    fn listen(token: String, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let ws = match websocket::connect_to_websocket(&token).await {
+            let mut ws = match websocket::connect_to_websocket(&token).await {
                 Ok(ws) => ws,
                 Err(e) => return eprintln!("websocket connect failed: {e}"),
             };
-            let (mut write, mut read) = ws.split();
 
-            // Sending runs in its own task so it doesn't wait on the receive loop below
-            cx.spawn(async move |_| {
-                while let Some(msg) = outgoing.next().await {
-                    if let Err(e) = websocket::send_message(&msg, &mut write).await {
-                        eprintln!("websocket send failed: {e}");
-                        break;
-                    }
-                }
-            })
-            .detach();
-
-            while let Some(msg) = websocket::next_message(&mut read).await {
+            while let Some(msg) = websocket::next_message(&mut ws).await {
                 let updated = this.update(cx, |home, cx| match msg {
                     ServerMsg::Chat { message } => {
                         // Messages for rooms other than the open one aren't shown
@@ -153,7 +134,7 @@ impl Home {
         .detach();
     }
 
-    /// Enter in the message box: queues the text for the open room and clears the box.
+    /// Enter in the message box: posts the text to the open room and clears the box once it's stored.
     /// The message is added to `messages` when the server delivers it back over /ws.
     fn on_message_input(
         &mut self,
@@ -173,16 +154,25 @@ impl Home {
             return;
         }
 
-        // Fails only when the /ws connection has ended
-        if self
-            .outgoing
-            .unbounded_send(ClientMsg::Chat { room_id, text })
-            .is_err()
-        {
-            eprintln!("message not sent: not connected");
-            return;
-        }
-        input.update(cx, |input, cx| input.set_value("", window, cx));
+        let token = self.token.clone();
+        let input = input.clone();
+        // ureq blocks, so the request runs on a background thread
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { api::send_message(&token, room_id, text) })
+                .await;
+
+            let _ = this.update_in(cx, |_, window, cx| match result {
+                Ok(_) => input.update(cx, |input, cx| input.set_value("", window, cx)),
+                Err(MeError::SignedOut) => {
+                    session_store::clear();
+                    cx.emit(SignedOut);
+                }
+                // The text stays in the box so it can be sent again
+                Err(MeError::Other(e)) => eprintln!("sending message failed: {e}"),
+            });
+        })
+        .detach();
     }
 
     /// Shows the room right away (empty), then fills in its messages once the backend answers

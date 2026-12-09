@@ -1,12 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-/// Client -> Server, during websocket connection
-#[derive(Serialize, Deserialize, Debug)]
-#[serde(tag = "type")]
-pub enum ClientMsg {
-    Chat { room_id: i64, text: String },
-}
-
 /// Server -> Client, during Websocket connection
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type")]
@@ -55,6 +48,19 @@ pub struct Message {
 #[derive(Serialize, Deserialize, Debug)]
 pub struct CreateRoomRequest {
     pub name: String,
+}
+
+/// Desktop -> backend, POST /rooms/{room_id}/messages
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SendMessageRequest {
+    pub text: String,
+}
+
+/// Desktop -> backend, POST /rooms/{room_id}/members
+#[derive(Serialize, Deserialize, Debug)]
+pub struct InviteRequest {
+    /// Id of the user to add to the room
+    pub user_id: i64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]

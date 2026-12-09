@@ -38,6 +38,21 @@ pub async fn member_ids(state: &AppState, room_id: i64) -> Result<Vec<i64>, sqlx
         .await
 }
 
+/// Adds the user to the room's members. Returns false if they were already a member
+pub async fn add_member(state: &AppState, room_id: i64, user_id: i64) -> Result<bool, sqlx::Error> {
+    // (room_id, user_id) is the primary key, so an existing member is left as is
+    let result = sqlx::query(
+        "INSERT INTO room_members (room_id, user_id) VALUES ($1, $2)
+         ON CONFLICT (room_id, user_id) DO NOTHING",
+    )
+    .bind(room_id)
+    .bind(user_id)
+    .execute(&state.database)
+    .await?;
+
+    Ok(result.rows_affected() == 1)
+}
+
 /// Creates a room and makes its creator a member, in one transaction. Returns the new room's id
 pub async fn create_room(state: &AppState, name: &str, user_id: i64) -> Result<i64, sqlx::Error> {
     // An early return before commit drops tx, which rolls back: never a room without its creator

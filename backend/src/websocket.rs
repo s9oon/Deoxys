@@ -6,11 +6,9 @@ use axum::{
 
 use axum::extract::State;
 
-use shared::ClientMsg;
-
 use std::{net::SocketAddr, sync::Arc};
 
-use crate::{extractors::AuthUser, rooms, state::AppState};
+use crate::{extractors::AuthUser, state::AppState};
 
 // Allows extracting the IP of the connecting user
 use axum::extract::connect_info::ConnectInfo;
@@ -36,7 +34,12 @@ pub async fn ws_handler(
 }
 
 /// Actual websocket statemachine (one will be spawned per connection)
-pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<AppState>, user_id: i64) {
+pub async fn handle_socket(
+    mut socket: WebSocket,
+    who: SocketAddr,
+    state: Arc<AppState>,
+    user_id: i64,
+) {
     if ping_socket(&mut socket, who).await.is_err() {
         return; // can't send, nothing to salvage
     }
@@ -55,8 +58,7 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<Ap
         }
     });
 
-    let read_state = state.clone();
-    let mut read_task = tokio::spawn(read_loop(receiver, read_state, user_id));
+    let mut read_task = tokio::spawn(read_loop(receiver));
 
     // Whichever side stops first (client left, or socket can't send) ends the other
     tokio::select! {
@@ -67,36 +69,12 @@ pub async fn handle_socket(mut socket: WebSocket, who: SocketAddr, state: Arc<Ap
     state.hub.leave(user_id, connection_id);
 }
 
-/// Reads client messages until the socket closes
-async fn read_loop(mut receiver: SplitStream<WebSocket>, state: Arc<AppState>, user_id: i64) {
-    // Loop listening for client messages
+/// Waits for the client to close the socket.
+/// Clients send chat over HTTP, so incoming frames carry nothing to act on
+async fn read_loop(mut receiver: SplitStream<WebSocket>) {
     while let Some(Ok(msg)) = receiver.next().await {
-        // Only handle text, ignore other message types
-        let Message::Text(text) = msg else {
-            // Abort loop if connection closed
-            if matches!(msg, Message::Close(_)) {
-                break;
-            }
-            continue;
-        };
-
-        // Deserialize message
-        let Ok(client_msg) = serde_json::from_str::<ClientMsg>(&text) else {
-            continue;
-        };
-
-        match client_msg {
-            ClientMsg::Chat { room_id, text } => {
-                // room_id comes from the client, so check it; skips on DB error or not a member
-                let Ok(true) = rooms::db::is_member(&state, room_id, user_id).await else {
-                    continue;
-                };
-
-                // Saves it and delivers it to every connected member, this connection included
-                if let Err(e) = state.hub.post_chat(&state, room_id, user_id, &text).await {
-                    tracing::error!(error = %e, "database error posting chat message");
-                }
-            }
+        if matches!(msg, Message::Close(_)) {
+            break;
         }
     }
 }
