@@ -1,4 +1,6 @@
-use shared::{CreateRoomRequest, LoginRequest, LoginResponse, Message, Room, UserProfile};
+use shared::{
+    CreateRoomRequest, LoginRequest, LoginResponse, Message, Room, SendMessageRequest, UserProfile,
+};
 
 pub(crate) const BACKEND_URL: &str = env!("BACKEND_URL");
 
@@ -37,6 +39,21 @@ pub fn fetch_messages(token: &str, room_id: i64) -> Result<Vec<Message>, MeError
     ureq::get(format!("{BACKEND_URL}/rooms/{room_id}/messages"))
         .header("Authorization", format!("Bearer {token}"))
         .call()
+        .map_err(|e| match e {
+            // Only 401 means a bad token here; 404 just means "not in that room"
+            ureq::Error::StatusCode(401) => MeError::SignedOut,
+            e => MeError::Other(e.to_string()),
+        })?
+        .body_mut()
+        .read_json()
+        .map_err(|e| MeError::Other(e.to_string()))
+}
+
+/// POST /rooms/{room_id}/messages: stores a message; the backend delivers it to the room over /ws
+pub fn send_message(token: &str, room_id: i64, text: String) -> Result<Message, MeError> {
+    ureq::post(format!("{BACKEND_URL}/rooms/{room_id}/messages"))
+        .header("Authorization", format!("Bearer {token}"))
+        .send_json(SendMessageRequest { text })
         .map_err(|e| match e {
             // Only 401 means a bad token here; 404 just means "not in that room"
             ureq::Error::StatusCode(401) => MeError::SignedOut,

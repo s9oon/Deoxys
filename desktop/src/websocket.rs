@@ -1,10 +1,10 @@
 use crate::api::BACKEND_URL;
+use async_tungstenite::WebSocketStream;
 use async_tungstenite::smol::{ConnectStream, connect_async};
 use async_tungstenite::tungstenite::Message;
 use async_tungstenite::tungstenite::client::IntoClientRequest;
-use async_tungstenite::{WebSocketReceiver, WebSocketSender, WebSocketStream};
 use futures::StreamExt;
-use shared::{ClientMsg, ServerMsg};
+use shared::ServerMsg;
 
 /// Connects to the backend's /ws endpoint
 pub async fn connect_to_websocket(
@@ -20,19 +20,9 @@ pub async fn connect_to_websocket(
     Ok(ws_stream)
 }
 
-pub async fn send_message(
-    msg: &ClientMsg,
-    ws: &mut WebSocketSender<ConnectStream>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let json = serde_json::to_string(msg)?;
-    ws.send(Message::text(json)).await?;
-
-    Ok(())
-}
-
 /// Waits for the next ServerMsg; None once the connection is closed
-pub async fn next_message(read: &mut WebSocketReceiver<ConnectStream>) -> Option<ServerMsg> {
-    while let Some(Ok(frame)) = read.next().await {
+pub async fn next_message(ws: &mut WebSocketStream<ConnectStream>) -> Option<ServerMsg> {
+    while let Some(Ok(frame)) = ws.next().await {
         // Only text frames carry ServerMsg JSON; tungstenite answers pings itself
         let Message::Text(text) = frame else {
             continue;
