@@ -16,7 +16,7 @@ pub struct SignedOut;
 enum Profile {
     /// Waiting for /me
     Loading,
-    /// Token is good. The profile itself isn't shown anywhere yet, so it isn't kept
+    /// Token is good. The profile itself is handed to the side panel, which shows it
     Loaded,
     /// /me failed for a reason other than a bad token (e.g. server down)
     Failed(String),
@@ -47,9 +47,10 @@ impl Home {
 
             let _ = this.update(cx, |home, cx| {
                 match result {
-                    Ok(_) => {
+                    Ok(profile) => {
                         home.profile = Profile::Loaded;
-
+                        home.side_panel
+                            .update(cx, |panel, cx| panel.set_profile(profile, cx));
                     }
                     Err(MeError::SignedOut) => {
                         session_store::clear();
