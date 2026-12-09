@@ -1,8 +1,10 @@
-use gpui_kit::component::input::{Input, InputState};
+use futures::StreamExt;
+use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::*;
 
-use shared::{Message, ServerMsg};
+use shared::{ClientMsg, Message, ServerMsg};
 
 use crate::api::{self, MeError};
 use crate::session_store;
@@ -32,6 +34,8 @@ pub struct Home {
     side_panel: Entity<SidePanel>,
     /// Created on first render, because InputState needs a Window and new() doesn't get one
     message_input: Option<Entity<InputState>>,
+    /// Queue of messages for the /ws connection to send
+    outgoing: UnboundedSender<ClientMsg>,
 }
 
 impl EventEmitter<SignedOut> for Home {}
@@ -68,7 +72,8 @@ impl Home {
 
         let side_panel = cx.new(|_| SidePanel::new());
         Self::load_rooms(token.clone(), cx);
-        Self::listen(token.clone(), cx);
+        let (outgoing, outgoing_rx) = unbounded();
+        Self::listen(token.clone(), outgoing_rx, cx);
 
         cx.subscribe(&side_panel, |home, _, event: &RoomSelected, cx| {
             home.open_room(event.0, cx)
@@ -82,6 +87,7 @@ impl Home {
             messages: Vec::new(),
             side_panel,
             message_input: None,
+            outgoing,
         }
     }
 
@@ -106,15 +112,26 @@ impl Home {
         .detach();
     }
 
-    /// Opens the /ws connection and adds each chat message for the open room as it arrives
-    fn listen(token: String, cx: &mut Context<Self>) {
+    /// Opens the /ws connection, sends whatever arrives on `outgoing`,
+    /// and adds each chat message for the open room as it arrives
+    fn listen(token: String, mut outgoing: UnboundedReceiver<ClientMsg>, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let ws = match websocket::connect_to_websocket(&token).await {
                 Ok(ws) => ws,
                 Err(e) => return eprintln!("websocket connect failed: {e}"),
             };
-            // The write half isn't used yet; holding it keeps it alive with the read half
-            let (_write, mut read) = ws.split();
+            let (mut write, mut read) = ws.split();
+
+            // Sending runs in its own task so it doesn't wait on the receive loop below
+            cx.spawn(async move |_| {
+                while let Some(msg) = outgoing.next().await {
+                    if let Err(e) = websocket::send_message(&msg, &mut write).await {
+                        eprintln!("websocket send failed: {e}");
+                        break;
+                    }
+                }
+            })
+            .detach();
 
             while let Some(msg) = websocket::next_message(&mut read).await {
                 let updated = this.update(cx, |home, cx| match msg {
@@ -134,6 +151,38 @@ impl Home {
             }
         })
         .detach();
+    }
+
+    /// Enter in the message box: queues the text for the open room and clears the box.
+    /// The message is added to `messages` when the server delivers it back over /ws.
+    fn on_message_input(
+        &mut self,
+        input: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let InputEvent::PressEnter { .. } = event else {
+            return;
+        };
+        let Some(room_id) = self.room else {
+            return;
+        };
+        let text = input.read(cx).value().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+
+        // Fails only when the /ws connection has ended
+        if self
+            .outgoing
+            .unbounded_send(ClientMsg::Chat { room_id, text })
+            .is_err()
+        {
+            eprintln!("message not sent: not connected");
+            return;
+        }
+        input.update(cx, |input, cx| input.set_value("", window, cx));
     }
 
     /// Shows the room right away (empty), then fills in its messages once the backend answers
@@ -178,7 +227,10 @@ impl Render for Home {
         let message_input = self
             .message_input
             .get_or_insert_with(|| {
-                cx.new(|cx| InputState::new(window, cx).placeholder("Type a message…"))
+                let input = cx.new(|cx| InputState::new(window, cx).placeholder("Type a message…"));
+                cx.subscribe_in(&input, window, Self::on_message_input)
+                    .detach();
+                input
             })
             .clone();
 
