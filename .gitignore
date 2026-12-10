@@ -1,2 +1,9 @@
 target/
 .env
+
+# Terraform: local state holds resource details; the lock file IS committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
